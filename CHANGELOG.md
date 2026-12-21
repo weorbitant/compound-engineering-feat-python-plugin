@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Commands `feature-video`, `test-browser`, `agent-native-audit`, `generate_command`, `changelog`; `create-agent-skill` and `heal-skill` (use `superpowers:writing-skills`); `resolve_parallel` (use `superpowers:dispatching-parallel-agents`).
 
 ### Changed
-- `migration-reviewer` absorbs `data-integrity-guardian` and `deployment-verification-agent`, including the deploy Go/No-Go section and service order.
+- `migration-reviewer` absorbs `data-integrity-guardian` and `deployment-verification-agent`, including the deploy Go/No-Go section and service order; with nothing in scope it answers `Not applicable (no migrations)`.
 - `/reproduce-bug` writes a failing pytest.
 - Renamed: `/resolve_todo_parallel` to `/resolve-todos`, skill `django-async` to `celery-channels`, skill `fastapi-sqlalchemy` to `sqlalchemy-patterns`.
 - Single-owner reviewers: N+1, indexes and style each have one reviewing agent instead of several.
@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Django 5.2/6.0 guidance: `CheckConstraint(condition=)`, Celery `on_commit` / `delay_on_commit`, pytest-asyncio 1.x.
 - FastAPI guidance: `Annotated` dependencies, lifespan and ASGI middleware, and a commit-on-success dependency with `scope="function"`.
 - Python guidance: PEP 695 type syntax first, one conventions source (`python-style`), uv commands throughout.
-- PostgreSQL guidance covers versions 15-18.
+- PostgreSQL guidance covers versions 15-18; `postgresql-reviewer` checks composite-index column order (equality columns first, then the `ORDER BY` or range column).
 - Security guidance: OWASP 2025 Python checks; `pip-audit` with `--require-hashes`.
 - CI pins claude-code, and the mod job now blocks.
 
@@ -33,28 +33,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/validate.sh` check 18 (skill conventions: "Use when" description, no `model:`) and check 19 (removed or renamed names appear only in CHANGELOG, `docs/` and the legacy table); check 16 now also catches flat agent refs and slash commands in code fences.
 
 ### Fixed
-- The light gate skips a tool only when it cannot run, not when it fails.
-- Runner detection walks up to the nearest lockfile, so uv workspace members work.
-- In pipeline mode a plan is picked from `status: active`; `/workflows:plan` now writes `status: active` in single-service mode too.
-- `/workflows:work` marks the input plan `completed` only after finishing succeeds.
-- Default-branch detection no longer assumes `main`.
-- `/workflows:review` in pipeline mode reviews a PR in a temporary detached worktree instead of switching the user's branch, and stops on a dirty tree.
-- `/workflows:review` maps changed paths to discovered services, so a nested `pyproject.toml` no longer hides its service, and in pipeline mode scopes `<focus_context>` to the changed services.
-- `/workflows:review` reads review config (`local.md`, project agents and skills) from a PR's base branch, so a PR cannot change its own reviewers or review context.
-- `--non-interactive` never asks a question.
-- The session-start dependency check warns when `python3` is missing, treats a superpowers prerelease (e.g. `7.1.0-rc1`) as older than the release, and treats a build-sha suffix as the release.
-- In pipeline mode without `--services`, a spec's `## Services` section limits brainstorm's spec copies and plan's split to the services it names; a named service that discovery did not find stops the run.
-- `/workflows:review` never asks in pipeline mode: a PR is checked out with `gh pr checkout`, not a worktree.
-- `/workflows:review` finds changed services by the service-discovery rules (uv workspaces, `services/*`), mapping each path to its nearest `pyproject.toml`.
+- The light gate gates every service with changed files (each path maps to its nearest directory with a `pyproject.toml`) and probes each tool first: a tool that is not installed is skipped with a note; a tool that runs and fails is reported.
+- Runner detection walks up to the nearest lockfile, so uv workspace members use the workspace's `uv.lock` (plan test commands, work installs, the light gate).
+- `/workflows:plan` writes `status: active` in single-service mode too; in pipeline mode `/workflows:work` without a plan path picks the newest `status: active` plan.
+- `/workflows:work` marks the input plan `completed` only after finishing succeeds (merged locally, or pushed with a PR).
+- Default-branch detection reads `origin/HEAD` (with fallbacks) and never assumes `main`.
+- `--non-interactive` never asks a question: brainstorm and plan stop with an error when the argument is missing, and `/setup` prints a legacy-name rewrite without writing it.
+- In pipeline mode `/workflows:review` reviews a PR in a temporary detached worktree instead of switching the user's branch, and stops if the working tree is not clean.
+- `/workflows:review` maps each changed path to its nearest discovered service (uv workspaces and `services/*` included), so a nested `pyproject.toml` no longer hides its service; in pipeline mode `<focus_context>` covers only the changed services.
+- `/workflows:review` reads review config (`local.md` files, project agents and skills) from a PR's base branch, so a PR cannot change its own reviewers or review context.
 - `/workflows:review` follows the `setup` and `file-todos` skill files instead of invoking skills that disable model invocation.
-- The Review Context body of `py-micro-superpowers.local.md` reaches review agents as `<review_context>`.
+- The markdown body of `py-micro-superpowers.local.md` reaches review agents as `<review_context>`.
+- In pipeline mode without `--services`, a spec's `## Services` section limits brainstorm's spec copies and plan's split to the services it names; a named service that discovery did not find stops the run.
+- The session-start dependency check warns when `python3` is missing, treats a superpowers prerelease (e.g. `7.1.0-rc1`) as older than the release, and treats a build-sha suffix as the release.
 - `/deepen-plan` reads the legacy config file as a fallback.
 - `/resolve-todos` protects the same pipeline artifacts as `/workflows:review`.
 - `/workflows:work` passes the service path and `<focus_context>` to `python-lint`.
-- `migration-reviewer` answers `Not applicable (no migrations)` instead of `Go` when nothing is in scope.
-- `postgresql-reviewer`: the composite-index order rule allows a leading `ORDER BY` range column, and the uniqueness check looks for missing uniqueness, not for unique constraints without an index.
+- `postgresql-reviewer` flags missing uniqueness (code that assumes a unique column with no constraint behind it) instead of unique constraints without an index.
 
-### Upgrading from 4.x
+### Upgrading
 Old names in `py-micro-superpowers.local.md` keep working: they are mapped or skipped with a one-line note, and the file is never rewritten except by `/setup`.
 - Agent `data-integrity-guardian`: now `migration-reviewer`.
 - Agent `deployment-verification-agent`: now `migration-reviewer` (runs once if both are listed).
@@ -72,6 +69,8 @@ Old names in `py-micro-superpowers.local.md` keep working: they are mapped or sk
 - Config file `compound-engineering.local.md`: now `py-micro-superpowers.local.md` (the old file is still read as a fallback).
 - Agents are dispatched as `py-micro-superpowers:<dir>:<name>`; roster entries stay bare names.
 - `/setup` no longer writes `plan_review_agents`, `frameworks` or `database`. Older configs may keep these keys; they are ignored.
+- `/workflows:review` no longer writes todo files by default; findings are reported inline. Pass `--todos` to write them under `todos/` for `/resolve-todos`.
+- Coming from 4.3.x: superpowers 7.1.0 is required, from `obra/superpowers-marketplace` (see the 4.4.0 upgrade notes).
 - Run `/setup` to refresh the roster.
 
 ## [4.4.0] - 2026-12-21
