@@ -99,27 +99,11 @@ dependency; that wiring lives in [fastapi-patterns](../fastapi-patterns/SKILL.md
 
 ## Type Hints
 
-Use `| None` instead of `Optional` for all type annotations:
-
-```python
-def find_by_email(self, email: str) -> User | None:
-    ...
-
-async def list_users(
-    self, limit: int = 20, offset: int = 0
-) -> list[User]:
-    ...
-```
+Type hints follow the company conventions in [python-style](../python-style/SKILL.md).
 
 ## Logging
 
-Use emojis as prefixes in log messages:
-
-```python
-logger.info("✅ User %s created successfully", user.id)
-logger.warning("⚠️ Slow query detected: %dms for %s", duration_ms, query_name)
-logger.error("❌ Database connection failed: %s", exc)
-```
+Log messages follow the company conventions in [python-style](../python-style/SKILL.md#logging).
 
 ## Reference Documents
 

@@ -36,7 +36,7 @@ Detect this by checking `pyproject.toml`, `requirements.txt`, or `Pipfile` for F
 
 ## Type Hints
 
-Use `| None` instead of `Optional`, and put parameter metadata in `Annotated`:
+General typing rules follow [python-style](../python-style/SKILL.md). FastAPI-specific: put parameter metadata in `Annotated`:
 
 ```python
 from typing import Annotated
@@ -58,13 +58,7 @@ Test async endpoints with `@pytest.mark.anyio` and
 
 ## Logging
 
-Use emojis as prefixes in log messages:
-
-```python
-logger.info("✅ Request processed for %s", endpoint)
-logger.warning("⚠️ Rate limit approaching for client %s", client_id)
-logger.error("❌ Failed to connect to database: %s", exc)
-```
+Log messages follow the company conventions in [python-style](../python-style/SKILL.md#logging).
 
 ## Project Structure
 

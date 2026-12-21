@@ -17,9 +17,7 @@ integration tests over excessive mocking.
 - **Run through the project's runner** -- `<runner>` is `uv run` if `uv.lock` exists,
   `poetry run` if `poetry.lock` exists or `pyproject.toml` has `[tool.poetry]`, and nothing
   otherwise: `<runner> pytest`
-- **`| None` over `Optional`** -- Use modern union syntax in all test code
-- **Line length from `[tool.ruff] line-length`** -- Test files follow the project's limit
-- **No docstrings unless necessary** -- Test function names should be self-explanatory
+- **Company conventions** -- Test code follows [python-style](../python-style/SKILL.md)
 
 ## Running Tests
 
