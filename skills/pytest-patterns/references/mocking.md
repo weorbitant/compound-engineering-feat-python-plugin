@@ -397,6 +397,11 @@ def test_unauthenticated_access(api_client):
 
 ### Synchronous TestClient (Starlette)
 
+For sync tests. Enter the client as a context manager: `with TestClient(app)` runs the
+app's `lifespan` startup on entry and shutdown on exit; a bare `TestClient(app)` does not.
+Async tests use `httpx.AsyncClient` with `ASGITransport` under `@pytest.mark.anyio`; see
+[async-testing.md](./async-testing.md#testing-async-fastapi-with-httpx).
+
 ```python
 import pytest
 from fastapi.testclient import TestClient
@@ -405,7 +410,8 @@ from myapp.main import app
 
 @pytest.fixture
 def client():
-    return TestClient(app)
+    with TestClient(app) as client:
+        yield client
 
 
 def test_health_check(client):
@@ -436,7 +442,8 @@ def client(test_session):
         yield test_session
 
     app.dependency_overrides[get_db_session] = override_get_db
-    yield TestClient(app)
+    with TestClient(app) as client:
+        yield client
     app.dependency_overrides.clear()
 ```
 

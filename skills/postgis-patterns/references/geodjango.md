@@ -18,9 +18,9 @@ sudo apt-get install gdal-bin libgdal-dev libgeos-dev libproj-dev
 # macOS
 brew install gdal geos proj
 
-# Verify installation
-python -c "from django.contrib.gis import gdal; print(gdal.GDAL_VERSION)"
-python -c "from django.contrib.gis import geos; print(geos.geos_version())"
+# Verify installation; <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
+<runner> python -c "from django.contrib.gis import gdal; print(gdal.GDAL_VERSION)"
+<runner> python -c "from django.contrib.gis import geos; print(geos.geos_version())"
 ```
 
 ### Django Settings
@@ -330,7 +330,9 @@ geojson = serialize(
 ### DRF with django-rest-framework-gis
 
 ```bash
-pip install djangorestframework-gis
+uv add djangorestframework-gis      # uv.lock
+poetry add djangorestframework-gis  # poetry.lock or [tool.poetry]
+pip install djangorestframework-gis # neither
 ```
 
 ```python
@@ -514,7 +516,9 @@ def parse_location(data: dict) -> Point | None:
 ### Setup
 
 ```bash
-pip install geoalchemy2
+uv add geoalchemy2      # uv.lock
+poetry add geoalchemy2  # poetry.lock or [tool.poetry]
+pip install geoalchemy2 # neither
 ```
 
 ```python
@@ -606,6 +610,8 @@ geojson_dict = json.loads(result.geojson)
 ### FastAPI Integration
 
 ```python
+from typing import Annotated
+
 from fastapi import Depends, FastAPI
 from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKTElement
@@ -630,8 +636,8 @@ class StoreResponse(BaseModel):
 
 @app.get("/stores/nearby", response_model=list[StoreResponse])
 def get_nearby_stores(
-    params: NearbyRequest = Depends(),
-    db: Session = Depends(get_db),
+    params: Annotated[NearbyRequest, Depends()],
+    db: Annotated[Session, Depends(get_db)],
 ):
     ref = WKTElement(f"POINT({params.longitude} {params.latitude})", srid=4326)
     radius_m = params.radius_km * 1000

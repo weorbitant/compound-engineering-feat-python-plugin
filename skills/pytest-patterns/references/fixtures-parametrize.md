@@ -485,10 +485,10 @@ def test_s3_upload():
 
 
 # Run only fast tests
-# poetry run pytest -m "not slow"
+# <runner> pytest -m "not slow"
 
 # Run only integration tests
-# poetry run pytest -m integration
+# <runner> pytest -m integration
 ```
 
 ### skip and xfail

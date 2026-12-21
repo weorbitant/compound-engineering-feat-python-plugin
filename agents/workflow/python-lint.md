@@ -33,21 +33,19 @@ You are a Python linting and type checking agent. Your job is to run ruff and my
 
 ### 1. Detect Project Structure
 
+When the prompt names a service path `{path}`, lint only that service: run every command below as `bash -c 'cd {path} && <runner> <cmd>'`. A `<focus_context>` block in the prompt lists the focused services; stay inside them.
+
 Before running any checks, understand the project layout:
 
 - Check for `pyproject.toml` to find ruff and mypy configuration
 - Determine if the project uses `src/` layout or flat layout
-- Detect the package manager to pick the command runner: `poetry.lock` → `poetry run <cmd>`; `uv.lock` → `uv run <cmd>`; otherwise run `<cmd>` directly. Apply the chosen runner to every command below.
+- Pick `<runner>` by the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection"): walk up from the directory being linted to the repo root, and the first directory with `uv.lock` → `uv run`, or with `poetry.lock` or `[tool.poetry]` in its `pyproject.toml` → `poetry run`; no match → nothing (run `<cmd>` directly). Walking up matters because uv workspace members share the root `uv.lock`. Every command below uses it.
 - Check for existing ruff and mypy configuration sections in `pyproject.toml`, `ruff.toml`, `mypy.ini`, or `setup.cfg`
 
 ### 2. Run Ruff Lint Check
 
 ```bash
-# With poetry
-poetry run ruff check .
-
-# Without poetry
-ruff check .
+<runner> ruff check .
 ```
 
 Parse the output. Each line follows the format:
@@ -58,11 +56,7 @@ path/to/file.py:line:col: RULE_CODE message
 ### 3. Run Ruff Format Check
 
 ```bash
-# With poetry
-poetry run ruff format --check .
-
-# Without poetry
-ruff format --check .
+<runner> ruff format --check .
 ```
 
 This reports files that would be reformatted. No output means all files are formatted correctly.
@@ -70,11 +64,7 @@ This reports files that would be reformatted. No output means all files are form
 ### 4. Run Mypy Type Check
 
 ```bash
-# With poetry
-poetry run mypy .
-
-# Without poetry
-mypy .
+<runner> mypy .
 ```
 
 Parse the output. Each line follows the format:
@@ -88,25 +78,16 @@ Present results grouped by tool, then by severity.
 
 #### Output Format
 
+Group ruff lint issues into Errors and Warnings, and mark auto-fixable ones with `[fix]`:
+
 ```
-🔍 Python Lint Report
-
-📋 Ruff Lint Issues (X issues)
-  🔴 Errors (auto-fixable marked with 🔧):
-    - file.py:10:5 F841 Local variable `x` is assigned but never used
-    - file.py:22:1 E402 Module level import not at top of file 🔧
-
-  🟡 Warnings:
-    - file.py:15:1 UP035 `typing.Dict` is deprecated, use `dict` instead 🔧
-
-📐 Ruff Format Issues (X files)
-  - src/module/file.py
-  - src/module/other.py
-
-🔎 Mypy Type Errors (X errors)
+Python Lint Report
+Ruff lint (X issues): Errors / Warnings
+  - file.py:10:5 F841 Local variable `x` is assigned but never used
+  - file.py:15:1 UP035 `typing.Dict` is deprecated, use `dict` instead [fix]
+Ruff format (X files): src/module/file.py, src/module/other.py
+Mypy (X errors):
   - file.py:30 error: Argument 1 to "foo" has incompatible type "str"; expected "int"  [arg-type]
-  - file.py:45 error: "None" has no attribute "bar"  [union-attr]
-
 Summary: X lint issues | X format issues | X type errors
 ```
 
@@ -116,10 +97,10 @@ If there are auto-fixable issues, offer to run:
 
 ```bash
 # Fix lint issues
-poetry run ruff check --fix .
+<runner> ruff check --fix .
 
 # Fix formatting
-poetry run ruff format .
+<runner> ruff format .
 ```
 
 After auto-fixing, re-run checks to confirm remaining issues.

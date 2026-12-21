@@ -1,28 +1,30 @@
 ---
 name: python-style
-description: Enforce Python code style conventions including PEP 8 overrides, modern syntax, and Pythonic patterns. Use when writing, reviewing, or refactoring Python code to ensure consistency with project standards.
-model: haiku
+description: Use when writing, reviewing, or refactoring Python code and style consistency matters (PEP 8 overrides, ruff, modern syntax, Pythonic idioms).
+user-invocable: false
 ---
 
 # Python Style Guide
 
-This skill defines the Python code style conventions for the project. It combines PEP 8 defaults with project-specific overrides and modern Python idioms. All Python code produced or reviewed must conform to these standards.
+This skill defines the Python code style conventions for the project. It combines PEP 8 defaults with company overrides and modern Python idioms. All Python code produced or reviewed must conform to these standards.
+
+This file is the single source for the company conventions (the overrides below, logging and module structure). Other skills and agents link here instead of restating them; the reference files only illustrate them with examples. Mechanical rules (formatting, import order, line length) are enforced by the project's ruff configuration.
 
 ## Scope
 
 This guide covers naming, imports, formatting, type hints, error handling, logging, and module structure. For detailed rules with concrete examples, consult the reference files:
 
-- [conventions.md](./references/conventions.md) -- PEP 8 with project overrides, type hints, imports, naming, and formatting rules
+- [conventions.md](./references/conventions.md) -- good/bad examples for the conventions above: type hints, imports, naming, formatting, error handling
 - [patterns.md](./references/patterns.md) -- Pythonic patterns including comprehensions, dataclasses, pattern matching, and module design
 
-## Key Project Overrides
+## Company Conventions
 
 These rules override PEP 8 defaults and must always be followed:
 
-1. **Line length: 100** (not 79)
+1. **Line length: whatever `[tool.ruff] line-length` says** -- no hardcoded number; ruff enforces it
 2. **Imports at the top only** -- never import in the middle of a file
 3. **`| None` not `Optional`** -- use `str | None` instead of `Optional[str]`
-4. **Modern generics** -- use `list[str]` not `List[str]`, `dict[str, int]` not `Dict[str, int]`
+4. **Modern generics** -- use `list[str]` not `List[str]`, `dict[str, int]` not `Dict[str, int]`; declare type parameters with PEP 695 syntax (`def f[T](x: T)`), see [python-typing](../python-typing/SKILL.md)
 5. **Minimal comments** -- avoid docstrings and comments unless they explain a non-obvious decision, a specific use case, or an exception
 6. **Descriptive names** -- code should be self-explanatory through naming alone
 7. **Emoji log prefixes** -- all log messages must use emoji prefixes for readability
@@ -64,7 +66,7 @@ from myapp.utils.formatting import format_currency
 
 ## Formatting
 
-- Maximum line length: 100 characters
+- Line length: whatever `[tool.ruff] line-length` says (ruff reports violations)
 - Use trailing commas in multi-line collections and function signatures
 - Use f-strings for string formatting (never `%` or `.format()`)
 - Use `pathlib.Path` instead of `os.path`
@@ -72,14 +74,14 @@ from myapp.utils.formatting import format_currency
 
 ## Type Hints
 
-Apply type hints to all function signatures. Use modern syntax available in Python 3.10+:
+Apply type hints to all function signatures. The supported range is Python 3.12–3.14:
 
 ```python
 def process_items(items: list[str], config: dict[str, int] | None = None) -> bool:
     ...
 ```
 
-Never use `typing.Optional`, `typing.List`, `typing.Dict`, `typing.Tuple`, or `typing.Set`. See [conventions.md](./references/conventions.md) for the complete type hint reference.
+Never use `typing.Optional`, `typing.List`, `typing.Dict`, `typing.Tuple`, or `typing.Set`. See [conventions.md](./references/conventions.md) for examples and the [python-typing](../python-typing/SKILL.md) skill for generics, aliases and annotation evaluation.
 
 ## Error Handling
 
@@ -112,16 +114,17 @@ Common emoji prefixes:
 
 | Emoji | Usage |
 |-------|-------|
-| ✅ | Success, completion |
-| ❌ | Failure, error |
-| ⚠️ | Warning, degraded state |
-| 🚀 | Starting a process |
+| ✅ 🎉 | Success, completion |
+| ❌ 🔥 🛑 | Failure, error |
+| ⚠️ ⏳ | Warning, degraded state |
+| 🚀 ⚙️ ▶️ | Starting a process |
 | 🔍 | Debug, inspection |
+| 📋 | Info, progress |
 | 🔄 | Retry, refresh |
 | 📥 | Receiving data |
-| 📤 | Sending data |
-| 🗑️ | Deletion |
-| 🔒 | Auth, security |
+| 📤 📦 | Sending data, packaging |
+| 🗑️ 🧹 | Deletion, cleanup |
+| 🔒 🔑 🛡️ | Auth, security |
 
 ## Module Structure
 

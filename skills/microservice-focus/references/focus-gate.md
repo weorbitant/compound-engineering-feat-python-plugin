@@ -16,9 +16,11 @@ If a `<focus_context>` block is found (and no `--services` override is present):
 
 ## Step 1: Discovery
 
-Apply the discovery rules in [service-discovery.md](./service-discovery.md) (uv workspace members first, then `*/pyproject.toml` and `services/*/pyproject.toml`). Each match is a candidate service; strip the trailing `/pyproject.toml` to get the name.
+Apply the discovery rules in [service-discovery.md](./service-discovery.md) (uv workspace `members` globs expanded to directories with a `pyproject.toml`, minus `exclude`, first; then `*/pyproject.toml` and `services/*/pyproject.toml`). Each match is a candidate service; strip the trailing `/pyproject.toml` to get the name.
 
 If discovery returns 0 or 1 results, the repo is single-service. Return without prompting.
+
+**Pipeline branch:** with `--non-interactive` and no `--services`, skip Steps 2-3: every discovered service (2+) is the focused set. Go to Step 4 without calling `AskUserQuestion`.
 
 ## Step 2: Prompt
 

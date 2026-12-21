@@ -174,6 +174,9 @@ templates/
 ### Proper Signal Usage
 
 ```python
+from functools import partial
+
+from django.db import transaction
 from django.db.models.signals import post_save, post_delete, m2m_changed
 from django.dispatch import receiver
 
@@ -184,7 +187,8 @@ def notify_on_order_status_change(sender, instance, created, **kwargs):
         return  # Skip initial creation
     # "tracker" requires FieldTracker from django-model-utils on the Order model
     if instance.tracker.has_changed("status"):
-        send_status_notification.delay(instance.pk)
+        # enqueue after commit: post_save runs inside the caller's transaction
+        transaction.on_commit(partial(send_status_notification.delay, instance.pk))
         logger.info(
             "📧 Status notification queued for order %s",
             instance.pk,
@@ -248,13 +252,14 @@ def process_order(sender, instance, created, **kwargs):
         update_inventory(instance)  # Multiple DB queries!
 ```
 
-Fix: Dispatch to a task queue:
+Fix: Dispatch to a task queue once the transaction commits, so the worker never reads
+a row that is not committed yet (or was rolled back):
 
 ```python
 @receiver(post_save, sender="orders.Order")
 def process_order_async(sender, instance, created, **kwargs):
     if created:
-        process_new_order.delay(instance.pk)
+        transaction.on_commit(partial(process_new_order.delay, instance.pk))
 ```
 
 **Signals as hidden API** -- When all business logic lives in signals, the codebase
@@ -472,8 +477,9 @@ class Command(BaseCommand):
 ### Running Commands
 
 ```bash
-poetry run python src/manage.py purge_stale_orders --days=60
-poetry run python src/manage.py purge_stale_orders --dry-run
+# <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
+<runner> python src/manage.py purge_stale_orders --days=60
+<runner> python src/manage.py purge_stale_orders --dry-run
 ```
 
 ### Command File Structure

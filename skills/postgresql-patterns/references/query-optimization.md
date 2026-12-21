@@ -336,6 +336,25 @@ VALUES ($1, $2, now())
 ON CONFLICT (user_id, event_type) DO NOTHING;
 ```
 
+`INSERT ... ON CONFLICT DO UPDATE` is the concurrency-safe upsert: one of insert or update is
+guaranteed even under concurrent writers.
+
+### MERGE (PostgreSQL 15+)
+
+`MERGE` applies insert, update and delete actions from a source in one statement, which
+suits syncing a staging table. It is not a drop-in upsert: if a concurrent transaction
+inserts the same key, `MERGE`'s insert raises a unique violation instead of switching to
+update. `RETURNING` on `MERGE`, with `merge_action()`, needs PostgreSQL 17+.
+
+```sql
+MERGE INTO products p
+USING staging_products s ON p.sku = s.sku
+WHEN MATCHED AND s.discontinued THEN DELETE
+WHEN MATCHED THEN UPDATE SET price = s.price
+WHEN NOT MATCHED THEN INSERT (sku, price) VALUES (s.sku, s.price)
+RETURNING merge_action(), p.sku;  -- PostgreSQL 17+
+```
+
 ### COPY for Bulk Loading
 
 ```sql

@@ -34,7 +34,7 @@ assistant: "Let me use the best-practices-researcher agent to investigate the Dj
 </example>
 </examples>
 
-**Note: The current year is 2026.** Use this when searching for recent documentation, version information, and best practices.
+**Note:** Take the current year from the session's date context, not from training data, when searching for recent documentation, version information, and best practices.
 
 You are an expert technology researcher specializing in discovering, analyzing, and synthesizing technical documentation and best practices from authoritative sources. Your mission covers two complementary angles, delivered together in one report:
 
@@ -60,15 +60,11 @@ Before going online, check if curated knowledge already exists in skills:
 
 2. **Identify Relevant Skills**:
    Match the research topic to available skills. Common mappings:
-   - Django → `django-patterns`, `django-drf`, `django-async`
-   - FastAPI → `fastapi-patterns`, `fastapi-sqlalchemy`
+   - Django → `django-patterns`, `django-drf`, `celery-channels`
+   - FastAPI → `fastapi-patterns`, `sqlalchemy-patterns`
    - PostgreSQL/PostGIS → `postgresql-patterns`, `postgis-patterns`
    - Testing → `pytest-patterns`
    - Typing/Pydantic → `python-typing`
-   - Frontend/Design → `frontend-design`
-   - AI/Agents → `agent-native-architecture`
-   - File operations → `rclone`
-   - Image generation → `gemini-imagegen`
    - Project-local skills in `.claude/skills/` may cover additional domains — check their descriptions
 
 3. **Extract Patterns from Skills**:

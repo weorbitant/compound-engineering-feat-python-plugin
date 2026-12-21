@@ -1,7 +1,19 @@
 # Async Testing
 
 Comprehensive reference for testing asynchronous Python code with pytest, covering
-pytest-asyncio, async fixtures, framework-specific patterns, and event loop configuration.
+pytest-asyncio 1.x, AnyIO's pytest plugin, async fixtures, framework-specific patterns, and
+event loop configuration.
+
+## Choosing the Plugin
+
+| Project | Plugin | Marker |
+|---------|--------|--------|
+| FastAPI / Starlette app | AnyIO pytest plugin (AnyIO ships with FastAPI) | `@pytest.mark.anyio` |
+| Other asyncio code (Django async, Channels, plain asyncio libraries) | `pytest-asyncio` 1.x | auto mode, or `@pytest.mark.asyncio` |
+
+Both can be installed together only if `pytest-asyncio` stays in strict mode (its default):
+in auto mode it adds the asyncio marker to every async test and takes over every async
+fixture, so it would also claim the anyio tests.
 
 ---
 
@@ -10,18 +22,22 @@ pytest-asyncio, async fixtures, framework-specific patterns, and event loop conf
 ### Installation
 
 ```bash
-poetry add --group dev pytest-asyncio
+uv add --dev pytest-asyncio                 # uv.lock
+poetry add --group dev pytest-asyncio       # poetry.lock
 ```
 
 ### Auto Mode Configuration
 
 Set `asyncio_mode = "auto"` to avoid decorating every async test with
-`@pytest.mark.asyncio`.
+`@pytest.mark.asyncio` (projects that use asyncio only). Set the fixture loop scope
+explicitly: when unset it currently follows each fixture's scope, and pytest-asyncio has
+announced it will default to `function` in a future version.
 
 ```toml
 # pyproject.toml
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 ```
 
 With auto mode, any `async def test_*` function is automatically treated as an async test:
@@ -73,15 +89,18 @@ async def async_session(async_engine):
 
 ### Async Fixture Scopes
 
+A fixture's `loop_scope` must be at least as wide as its caching `scope`: a fixture cannot
+switch the running loop. Set both on wider-scoped fixtures.
+
 ```python
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture(loop_scope="session", scope="session")
 async def shared_async_resource():
     resource = await create_expensive_resource()
     yield resource
     await resource.cleanup()
 
 
-@pytest_asyncio.fixture(scope="module")
+@pytest_asyncio.fixture(loop_scope="module", scope="module")
 async def module_client():
     client = AsyncHTTPClient()
     await client.connect()
@@ -93,13 +112,24 @@ async def module_client():
 
 ## Testing Async FastAPI with httpx
 
-Use `httpx.AsyncClient` with `ASGITransport` for async endpoint testing.
+Run FastAPI tests on AnyIO's pytest plugin (`@pytest.mark.anyio`, as FastAPI's docs do) and
+send requests through `httpx.AsyncClient` with `ASGITransport`. Async fixtures in this
+section are plain `@pytest.fixture` functions; the AnyIO plugin runs them for anyio-marked
+tests. The plugin's default `anyio_backend` runs every test on all backends, so pin it to
+asyncio in the top-level `conftest.py`.
+
+`ASGITransport` does not send lifespan events. When the app needs resources created in
+`lifespan`, wrap the client in `asgi_lifespan.LifespanManager(app)` and pass
+`ASGITransport(app=manager.app)`.
 
 ```python
-import pytest
 import httpx
+import pytest
 from httpx import ASGITransport
+
 from myapp.main import app
+
+pytestmark = pytest.mark.anyio
 
 
 @pytest.fixture
@@ -132,8 +162,22 @@ async def test_create_item(async_client):
 
 ### Dependency Override in Async Tests
 
+The session fixture must run in the test's AnyIO loop, so it is a plain `@pytest.fixture`
+here, not `@pytest_asyncio.fixture`.
+
 ```python
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from myapp.dependencies import get_db_session
+
+
+@pytest.fixture
+async def async_session(async_engine):
+    async with async_engine.connect() as conn:
+        trans = await conn.begin()
+        async with AsyncSession(bind=conn, expire_on_commit=False) as session:
+            yield session
+        await trans.rollback()
 
 
 @pytest.fixture
@@ -346,13 +390,14 @@ def test_websocket_json():
 `anyio` provides a backend-agnostic async testing interface that works with both `asyncio`
 and `trio`. It ships with its own pytest plugin -- no separate plugin package is needed.
 
-```bash
-poetry add --group dev anyio
-```
+AnyIO is already installed with FastAPI and httpx. Running on `trio` needs `trio`
+installed as well.
 
 ```python
 import anyio
 import pytest
+
+pytestmark = pytest.mark.anyio
 
 
 @pytest.fixture(params=["asyncio", "trio"])
@@ -384,40 +429,37 @@ async def test_timeout(anyio_backend):
 
 ## Event Loop Configuration and Isolation
 
-### Custom Event Loop Policy
+### Custom Event Loops (uvloop)
 
-```toml
-# pyproject.toml
-[tool.pytest.ini_options]
-asyncio_mode = "auto"
-```
+pytest-asyncio 1.4 added the `pytest_asyncio_loop_factories` hook and deprecated overriding
+the `event_loop_policy` fixture. Return a mapping of names to loop factories from
+`conftest.py`:
 
 ```python
-# conftest.py
-import asyncio
-import pytest
+# conftest.py (pytest-asyncio >= 1.4)
+import uvloop
 
 
-@pytest.fixture(scope="session")
-def event_loop_policy():
-    # Use uvloop for faster async tests if available
-    try:
-        import uvloop
-        return uvloop.EventLoopPolicy()
-    except ImportError:
-        return asyncio.DefaultEventLoopPolicy()
+def pytest_asyncio_loop_factories(config, item):
+    return {"uvloop": uvloop.new_event_loop}
 ```
+
+With AnyIO, pass backend options instead:
+`return ("asyncio", {"use_uvloop": True})` from the `anyio_backend` fixture.
 
 ### Event Loop Scope
 
-By default, pytest-asyncio creates a new event loop per test function. For session-scoped
-async fixtures, configure the default fixture loop scope (pytest-asyncio 0.23+; overriding
-the `event_loop` fixture is deprecated and removed in pytest-asyncio 1.0):
+The `event_loop` fixture was removed in pytest-asyncio 1.0; do not define or request it.
+Loop lifetime is set with loop scopes. Tests run in a function-scoped loop unless
+`asyncio_default_test_loop_scope` says otherwise. A session-scoped async fixture (for
+example an engine holding asyncpg connections) must run in the same loop as the tests that
+use it, so share one session loop:
 
 ```toml
 # pyproject.toml
 [tool.pytest.ini_options]
 asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 ```
 
 Override the loop scope per fixture or per test when needed:
@@ -438,7 +480,7 @@ session-scoped async fixtures. If session-scoped fixtures are necessary, ensure 
 read-only or use proper synchronization:
 
 ```python
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(loop_scope="session")
 async def isolated_session(async_engine):
     async with async_engine.connect() as conn:
         trans = await conn.begin()
@@ -453,12 +495,18 @@ async def isolated_session(async_engine):
 
 ### SQLAlchemy Async Session with Transaction Rollback
 
+The fixtures below are the pytest-asyncio version. With AnyIO (FastAPI projects) use `@pytest.fixture` instead, and give
+a session-scoped engine fixture a session-scoped `anyio_backend` fixture, because AnyIO's
+default `anyio_backend` is function-scoped. The engine, the per-test session and the tests
+must share one loop: the fixtures below pin `loop_scope="session"`, and tests need
+`asyncio_default_test_loop_scope = "session"` (see [Event Loop Scope](#event-loop-scope)).
+
 ```python
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 
 
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture(loop_scope="session", scope="session")
 async def async_engine():
     engine = create_async_engine(
         "postgresql+asyncpg://test:test@localhost:5432/test_db",
@@ -472,7 +520,7 @@ async def async_engine():
     await engine.dispose()
 
 
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(loop_scope="session")
 async def async_session(async_engine):
     async with async_engine.connect() as conn:
         trans = await conn.begin()
@@ -516,7 +564,7 @@ import pytest_asyncio
 from tortoise import Tortoise
 
 
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture(loop_scope="session", scope="session")
 async def init_db():
     await Tortoise.init(
         db_url="sqlite://:memory:",
@@ -527,7 +575,7 @@ async def init_db():
     await Tortoise.close_connections()
 
 
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(loop_scope="session")
 async def clean_db(init_db):
     yield
     # Truncate all tables after each test

@@ -4,7 +4,7 @@
 
 Apply these rules in order and stop at the first that yields services:
 
-1. **uv workspace.** If the root `pyproject.toml` has `[tool.uv.workspace].members`, those globs are the services. Workspace dependencies come from `[tool.uv.sources]` entries with `workspace = true`.
+1. **uv workspace.** If the root `pyproject.toml` has `[tool.uv.workspace]`, its `members` list holds globs (e.g. `"packages/*"`), not service names. Expand each glob relative to the repo root, keep only directories that contain a `pyproject.toml`, then drop every directory matched by a glob or path in the optional `exclude` list (a directory matching both is excluded). The workspace root itself is not a service.
 2. **Directory scan.** Otherwise use `Glob("*/pyproject.toml")` plus `Glob("services/*/pyproject.toml")`.
 
 Strip the `/pyproject.toml` suffix to get the service name and path:
@@ -38,9 +38,24 @@ For each discovered service:
 To detect that service-b depends on service-a:
 
 1. Build a list of all package names from the focused services (read from each `pyproject.toml`'s `name` field).
-2. For each focused service, scan its `dependencies` list for entries that match another focused service's package name.
+2. For each focused service, scan its `dependencies` list for entries that match another focused service's package name. In a uv workspace, also read `[tool.uv.sources]`, both the root `pyproject.toml`'s (it applies to every member) and the service's own (a member entry overrides the root entry for the same package): each entry `<pkg> = { workspace = true }` means `<pkg>` comes from the workspace member with that package name, not from an index; record a dependency on that member.
 3. Record the dependency: "service-b depends on service-a".
 4. Optionally infer the reason by reading the depending service's import statements or recent commits — leave blank if unknown.
+
+## Runner detection
+
+Commands run a service's tools as `bash -c 'cd {path} && <runner> <tool>'`. To pick `<runner>`, walk up from `{path}` to the repo root (inclusive), checking each directory in turn; the first match wins:
+
+1. `uv.lock` exists → `uv run` (install: `uv sync`).
+2. `poetry.lock` exists, or the directory's `pyproject.toml` has `[tool.poetry]` → `poetry run` (install: `poetry install`).
+
+No match up to the repo root → no runner, bare `<tool>` (install: `pip install -e .`).
+
+Walking up matters for uv workspaces: the whole workspace shares a single lockfile at the workspace root, so a member directory has no `uv.lock` of its own.
+
+## Default branch
+
+Commands that need the repo's default branch (`<default-branch>`) use `git symbolic-ref --short refs/remotes/origin/HEAD` with the leading `origin/` removed. If `refs/remotes/origin/HEAD` is missing, run `git remote set-head origin --auto` and retry; if that fails, take the branch from the `ref: refs/heads/<branch>\tHEAD` line of `git ls-remote --symref origin HEAD`. Stop and report only if both fail. Never assume `main`.
 
 ## Detecting `lib-*` shared libraries
 

@@ -47,7 +47,7 @@ class Order(models.Model):
                 name="unique_customer_external_id",
             ),
             models.CheckConstraint(
-                condition=models.Q(total__gte=0),  # "check=" deprecated since Django 5.1
+                condition=models.Q(total__gte=0),  # "check=" removed in Django 6.0
                 name="order_total_non_negative",
             ),
         ]
@@ -400,6 +400,30 @@ class Meta:
     ]
 ```
 
+### Review Example: Money Field and Invariants
+
+```python
+# FAIL
+class Invoice(models.Model):
+    amount = models.FloatField()  # FloatField for money
+    # no __str__, no constraints
+
+# PASS
+class Invoice(models.Model):
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=20, choices=Status.choices)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gte=0), name="positive_amount",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Invoice #{self.pk} - {self.amount}"
+```
+
 ### Naming Convention
 
 Name constraints as `{table}_{description}` or `{description}` to make migration
@@ -469,10 +493,11 @@ def backfill_in_batches(apps, schema_editor):
 ### Migration Commands
 
 ```bash
-poetry run python src/manage.py makemigrations
-poetry run python src/manage.py migrate
-poetry run python src/manage.py showmigrations
-poetry run python src/manage.py sqlmigrate app_name 0001
+# <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
+<runner> python src/manage.py makemigrations
+<runner> python src/manage.py migrate
+<runner> python src/manage.py showmigrations
+<runner> python src/manage.py sqlmigrate app_name 0001
 ```
 </migrations>
 

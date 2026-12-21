@@ -12,7 +12,7 @@ This command is a thin wrapper that loads Python-specific context, runs the micr
 
 <input> #$ARGUMENTS </input>
 
-If the input is empty, ask the user: "What would you like to plan? Provide a spec path (typically under `docs/superpowers/specs/`) or a feature description." Do not proceed without one.
+If the input is empty: in pipeline mode (`--non-interactive` in `$ARGUMENTS`), stop with the error `No spec path or feature description; pass one as the argument.` Otherwise ask the user: "What would you like to plan? Provide a spec path (typically under `docs/superpowers/specs/`) or a feature description." Do not proceed without one.
 
 ## Prerequisites
 
@@ -24,19 +24,24 @@ If the `superpowers:writing-plans` skill is not available, halt and instruct the
 
 ## Step 1: Load Project Workflow Skills
 
-Read `py-micro-superpowers.local.md` in the project root (if it doesn't exist but a legacy `compound-engineering.local.md` does, read that — same schema). If `workflow_skills.plan` is set, load each listed skill now. They inform the plan with Python/Django/domain-specific patterns.
+Read `py-micro-superpowers.local.md` in the project root (or the legacy config file listed in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md`). If `workflow_skills.plan` is set, resolve each name through that file's "Applying this table" rules (renamed → new name with a note, removed or unknown → skipped with a warning) and load each remaining skill now. They inform the plan with Python/Django/domain-specific patterns.
 
 ## Step 2: Microservice Focus
+
+**Spec scope (first).** If the input is a spec path whose spec has a `## Services` section (brainstorm may have set the scope), check each service it names (by name or path) against the services found by the discovery rules in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md`. A named service that discovery did not find: in pipeline mode, stop with the error `Spec names service <name>, which service discovery did not find.`; otherwise print a one-line warning and leave it out. Then:
+
+- **Pipeline mode without `--services`:** forward the spec's services to the skill as `--services`. The focused list is exactly those services; nothing else from discovery is merged in, and Step 4 splits only into them.
+- **Otherwise** (`--services` given, or interactive): after the skill returns, merge the spec's services into the focused list.
+
+Without a `## Services` section, the focused list is what the skill returns.
 
 Invoke the `microservice-focus` skill. It will:
 
 - Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present). `--services` skips the service prompt; `--non-interactive` puts the skill in pipeline mode, with no `AskUserQuestion`.
-- Otherwise discover services via `Glob("*/pyproject.toml")` and prompt the user via `AskUserQuestion` if multiple services exist.
+- Without `--services`, discover services (see the skill's discovery rules). Outside pipeline mode, prompt via `AskUserQuestion` if multiple services exist; in pipeline mode, use every discovered service without asking (unless the spec scope rule above forwarded the spec's services).
 - Return the list of focused services + a `<focus_context>` block.
 
 In single-service mode, the skill returns an empty service list and empty focus context. Skip Step 4.
-
-If the input was a spec path, **also** check the spec for a `## Services` section. If present, merge those services into the focused list (the spec may have established scope during brainstorm).
 
 ## Step 3: Delegate to superpowers
 
@@ -76,7 +81,7 @@ If Step 2 returned a non-empty service list, **after the superpowers skill retur
    - **`**Spec:**` pointer** — rewrite it to that service's spec copy (`{service}/docs/superpowers/specs/...`) when one exists; otherwise keep the original path.
    - **`**Goal:**` and `**Architecture:**`** — copy from the root plan.
    - **`## Global Constraints`** — copy verbatim, then add two lines for this service:
-     - `- Test command (whole suite, run from repo root): bash -c 'cd {service} && <runner> pytest'`, where `<runner>` is `uv run` if `{service}/uv.lock` exists, `poetry run` if `{service}/poetry.lock` exists or `{service}/pyproject.toml` has `[tool.poetry]`, and nothing otherwise (bare `pytest`).
+     - `- Test command (whole suite, run from repo root): bash -c 'cd {path} && <runner> pytest'`, where `{path}` is the service's directory from the `<focus_context>` block (e.g. `services/billing`) and `<runner>` (`uv run`, `poetry run`, or nothing for bare `pytest`) comes from the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection"): the nearest lockfile walking up from `{path}` decides, so uv workspace members use the workspace root's `uv.lock`.
      - `- Service: {service} ({path}); stack: {stack}; depends on: {deps or none}`, taken from the `<focus_context>` block.
 
      superpowers copies everything above the first `### Task` heading into each task brief, so every implementer and reviewer gets these lines. The test command is one argv (executors run it without a shell), hence `bash -c`.
@@ -85,7 +90,7 @@ If Step 2 returned a non-empty service list, **after the superpowers skill retur
 
 4. **Root overview** — keep the root-level plan at `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`. **Rewrite** its body to contain only: the dependency graph, execution order, links to the per-service plans (from sub-step 3), cross-cutting concerns, and cross-service Review Focus items. The detailed per-service tasks now live in the per-service files — they should NOT be duplicated in the root.
 
-In single-service mode (Step 2 returned empty service list), this entire step is skipped — the root plan is the final artifact.
+In single-service mode (Step 2 returned empty service list), this entire step is skipped — the root plan is the final artifact. It still gets `status: active`: if the plan has no YAML frontmatter, add one at the top containing `status: active`; if it has frontmatter without `status:`, add the key. `/workflows:work` picks plans by this status and sets it to `completed` when it ships.
 
 ## Step 5: Commit the plan
 

@@ -31,7 +31,6 @@ Before committing ANY changes:
 agents/
 ├── review/     # Code review agents
 ├── research/   # Research and analysis agents
-├── design/     # Design and UI agents
 └── workflow/   # Workflow automation agents
 
 commands/
@@ -64,7 +63,7 @@ When adding or modifying skills, verify compliance with the official skill spec 
 ### YAML Frontmatter (Required)
 
 - [ ] `name:` present and matches directory name (lowercase-with-hyphens)
-- [ ] `description:` present and describes **what it does and when to use it** (per official spec: "Explains code with diagrams. Use when exploring how code works.")
+- [ ] `description:` present and starts with "Use when" and states triggering conditions only, not what the skill does or how (agents follow a summary instead of reading the skill); under 1024 characters
 
 ### Reference Links (Required if references/ exists)
 
@@ -85,7 +84,7 @@ When adding or modifying skills, verify compliance with the official skill spec 
 grep -E '`(references|assets|scripts)/[^`]+`' skills/*/SKILL.md
 # Should return nothing if all refs are properly linked
 
-# Check description format - should describe what + when
+# Check description format - should start with "Use when…" (triggering conditions only)
 grep -E '^description:' skills/*/SKILL.md
 ```
 

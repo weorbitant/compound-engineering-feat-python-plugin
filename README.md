@@ -7,10 +7,10 @@
 <p align="center"><strong>Superpowers for Python microservices.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-4.4.0-6366f1" alt="Version 4.4.0"></a>
-  <img src="https://img.shields.io/badge/agents-25-4b8bbe" alt="25 agents">
-  <img src="https://img.shields.io/badge/commands-17-4b8bbe" alt="17 commands">
-  <img src="https://img.shields.io/badge/skills-22-4b8bbe" alt="22 skills">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-5.0.0-6366f1" alt="Version 5.0.0"></a>
+  <img src="https://img.shields.io/badge/agents-19-4b8bbe" alt="19 agents">
+  <img src="https://img.shields.io/badge/commands-9-4b8bbe" alt="9 commands">
+  <img src="https://img.shields.io/badge/skills-16-4b8bbe" alt="16 skills">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
@@ -31,7 +31,7 @@ flowchart LR
     B["/workflows:brainstorm"] -->|spec| P["/workflows:plan"]
     P -->|plan| W["/workflows:work"]
     W -->|branch + commits| R["/workflows:review"]
-    R -->|todos| W
+    R -->|findings| W
     S[superpowers plugin<br/>process primitives] -.-> B & P & W & R
     K[Python skills +<br/>review agents] -.-> B & P & W & R
 ```
@@ -57,15 +57,6 @@ Then add this repo as a marketplace and install:
 ```
 
 To install from a local clone, use `/plugin marketplace add /path/to/checkout` instead.
-
-### Optional Dependencies
-
-Not checked automatically (the session-start check covers only superpowers); install these if you use the listed features:
-
-| Tool | Used By | Install |
-|------|---------|---------|
-| `agent-browser` | `/test-browser`, `/feature-video`, design agents, bug reproduction | `npm install -g agent-browser && agent-browser install` |
-| `rclone` | `/feature-video` (cloud uploads) | [rclone.org/install](https://rclone.org/install/) |
 
 ## Quick Start
 
@@ -94,7 +85,7 @@ Commands use the `workflows:` prefix to avoid collisions with Claude Code built-
 | `/workflows:brainstorm` | Explore requirements before planning (delegates to `superpowers:brainstorming`) |
 | `/workflows:plan` | Generate implementation plans (delegates to `superpowers:writing-plans`) |
 | `/workflows:work` | Execute a plan with Python quality gates, one executor run per per-service plan in wave order in a single workspace, then hand shipping to `superpowers:finishing-a-development-branch` (`--method subagent` → `superpowers:subagent-driven-development`, `--method native` → `superpowers:executing-plans`; `--no-ship` stops after the quality gate, before the PR) |
-| `/workflows:review` | Dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer; findings use the `review-contract` format |
+| `/workflows:review` | Dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer; findings use the `review-contract` format and are reported inline (inline by default; `--todos` opts in to todo files) |
 
 Each workflow command:
 - Loads project-specific skills from the `py-micro-superpowers.local.md` configuration
@@ -107,50 +98,41 @@ Each workflow command:
 | Command | Description |
 |---------|-------------|
 | `/deepen-plan` | Enrich a plan with parallel research agents for each section |
-| `/changelog` | Generate changelogs from recent merges |
-| `/create-agent-skill` | Guided skill creation |
-| `/generate_command` | Generate new slash commands |
-| `/reproduce-bug` | Reproduce bugs using logs and browser automation |
-| `/resolve_parallel` | Resolve TODO/FIXME comments in parallel |
-| `/resolve_todo_parallel` | Resolve todos from plan files in parallel |
+| `/reproduce-bug` | Reproduce a bug as a failing pytest test |
+| `/resolve-todos` | Resolve pending todo files under `todos/` in parallel |
 | `/triage` | Triage and prioritize issues |
-| `/test-browser` | Browser tests on PR-affected pages |
-| `/agent-native-audit` | Architecture review against 8 agent-native principles |
-| `/feature-video` | Record video walkthroughs and attach to PR |
 | `/report-bug` | Report a plugin bug |
-| `/heal-skill` | Fix skill documentation issues |
 
-## Agents (25)
+## Agents (19)
 
 Agents run as sub-processes during workflows, grouped by specialization. A 3-tier model strategy keeps cost proportional to stakes:
 
 - **Opus** — high-stakes judgment: architecture, security, migrations, data integrity, performance
-- **Sonnet** — domain review and research: framework reviewers, researchers, design agents
+- **Sonnet** — domain review and research: framework reviewers, researchers
 - **Haiku** — mechanical tasks: linting and type-checking
 
 Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by the plugin's skills for deep reference. When a finding hinges on version-specific library behavior they aren't certain of, they verify it against live docs through the bundled context7 MCP server rather than asserting from memory.
 
 ### Review
 
-> `python-lint` runs in `/workflows:work`'s quality gate; `agent-native-reviewer` is no longer part of `/workflows:review`. Both still exist until 5.0.0. Review and research agents are read-only.
+Plugin agents are dispatched as `py-micro-superpowers:<dir>:<name>` (for example `py-micro-superpowers:review:python-quality-reviewer`); roster entries in `review_agents` stay bare names.
+
+> `python-lint` runs in `/workflows:work`'s quality gate and is no longer part of `/workflows:review`. Review and research agents are read-only.
 
 | Agent | Model | Focus |
 |-------|-------|-------|
-| `python-quality-reviewer` | sonnet | PEP 8 style, modern syntax, type annotations, Pydantic v2 |
+| `python-quality-reviewer` | sonnet | Semantic typing, Pydantic v2, error handling, readability (mechanical style left to ruff) |
 | `django-reviewer` | sonnet | Models, views, URLs, admin, signals, middleware, Ninja |
 | `django-drf-reviewer` | sonnet | DRF serializers, viewsets, permissions, pagination |
 | `django-celery-reviewer` | sonnet | Task design, idempotency, retry strategy, queue routing |
-| `fastapi-reviewer` | sonnet | Routes, DI, async correctness, OpenAPI + SQLAlchemy data layer, Alembic |
+| `fastapi-reviewer` | sonnet | Routes, DI, async correctness, OpenAPI + SQLAlchemy data layer |
 | `pytest-reviewer` | sonnet | Fixtures, isolation, assertions, mocking, async |
-| `postgresql-reviewer` | sonnet | Query optimization, indexing, connection pooling |
+| `postgresql-reviewer` | sonnet | N+1 queries, indexing, query optimization, constraints, transactions, connection pooling |
 | `postgis-reviewer` | sonnet | SRID consistency, spatial indexing, GeoDjango |
-| `migration-reviewer` | opus | Migration safety, data-migration validation, schema drift (Django + Alembic) |
+| `migration-reviewer` | opus | Migration safety, backfills, schema drift, deploy Go/No-Go and service order (Django + Alembic) |
 | `architecture-strategist` | opus | Architectural integrity, patterns, anti-patterns, duplication |
-| `data-integrity-guardian` | opus | Data models, constraints, transactions, privacy |
-| `deployment-verification-agent` | opus | Deployment-risk findings (Go/No-Go checklist returns in 5.0.0) |
-| `performance-oracle` | opus | Algorithmic complexity, queries, async runtime, memory |
-| `security-sentinel` | opus | Security audits and OWASP compliance |
-| `agent-native-reviewer` | sonnet | Action + context parity for agent-native features |
+| `performance-oracle` | opus | Algorithmic complexity, async runtime, memory, caching |
+| `security-sentinel` | opus | Security audits, PII handling, OWASP compliance |
 | `code-simplicity-reviewer` | sonnet | Final pass for simplicity and minimalism |
 
 ### Research
@@ -159,25 +141,17 @@ Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by 
 |-------|-------|-------|
 | `best-practices-researcher` | sonnet | Official docs, version constraints, community best practices |
 | `git-history-analyzer` | sonnet | Git history and code evolution |
-| `repo-research-analyst` | sonnet | Repository structure and conventions |
-
-### Design
-
-| Agent | Model | Focus |
-|-------|-------|-------|
-| `design-implementation-reviewer` | sonnet | UI vs Figma comparison, with iterative fix mode |
-| `design-iterator` | sonnet | Iterative UI refinement |
+| `repo-research-analyst` | sonnet | Repository structure, service map, compose and CI, conventions |
 
 ### Workflow
 
 | Agent | Model | Focus |
 |-------|-------|-------|
-| `bug-reproduction-validator` | sonnet | Systematic bug reproduction |
 | `python-lint` | haiku | ruff + mypy linting and type-checking |
 | `pr-comment-resolver` | sonnet | PR comment resolution |
 | `spec-flow-analyzer` | opus | User flow gap analysis |
 
-## Skills (22)
+## Skills (16)
 
 Skills provide domain knowledge that agents and workflows load on demand — reference documentation, conventions, and patterns. Process primitives (brainstorming, planning, TDD, git worktrees, parallel agents) come from the `superpowers` plugin.
 
@@ -188,11 +162,11 @@ Skills provide domain knowledge that agents and workflows load on demand — ref
 ### Django
 - **`django-patterns`** — Models, views, admin, signals, middleware, Django Ninja
 - **`django-drf`** — DRF serializers, viewsets, permissions, authentication
-- **`django-async`** — Celery task patterns, Django Channels
+- **`celery-channels`** — Celery task patterns (Django or FastAPI), Django Channels (Django only)
 
 ### FastAPI
 - **`fastapi-patterns`** — Routes, dependency injection, async patterns, auth
-- **`fastapi-sqlalchemy`** — SQLAlchemy 2.0 async, Alembic migrations
+- **`sqlalchemy-patterns`** — SQLAlchemy 2.x (with or without FastAPI), Alembic migrations
 
 ### Testing
 - **`pytest-patterns`** — Fixtures, parametrize, mocking, async testing
@@ -200,10 +174,6 @@ Skills provide domain knowledge that agents and workflows load on demand — ref
 ### Database
 - **`postgresql-patterns`** — Schema design, indexing, query optimization, monitoring
 - **`postgis-patterns`** — Spatial queries, GeoDjango, GeoAlchemy2
-
-### Architecture & Design
-- **`agent-native-architecture`** — Agent-native app patterns (action parity, context injection, shared workspace)
-- **`frontend-design`** — Production-grade frontend interfaces
 
 ### Review
 - **`review-contract`** — Shared finding format preloaded by every review agent
@@ -216,14 +186,8 @@ Skills provide domain knowledge that agents and workflows load on demand — ref
 
 ### Content & Workflow
 - **`commit`** — Conventional commits with gitmoji, logical grouping, pre-commit handling
-- **`document-review`** — Structured document improvement
 - **`file-todos`** — File-based todo tracking
 - **`resolve-pr-parallel`** — Parallel PR comment resolution
-
-### Integrations
-- **`rclone`** — Cloud storage uploads (S3, R2, B2)
-- **`agent-browser`** — CLI browser automation via Vercel's agent-browser
-- **`gemini-imagegen`** — Image generation/editing with Google Gemini API
 
 ## MCP Servers
 
@@ -251,7 +215,7 @@ Or add it to a project `.mcp.json`:
 
 ### Workflow Skills
 
-Customize which skills load per workflow via `py-micro-superpowers.local.md` in your project root (a legacy `compound-engineering.local.md` is still honored):
+Customize which skills load per workflow via `py-micro-superpowers.local.md` in your project root (legacy 4.x config files and component names still load):
 
 ```yaml
 ---
@@ -273,7 +237,7 @@ Run `/setup` — it auto-detects your stack (Django, FastAPI, DRF, Celery, SQLAl
 
 Focus Gate logic lives in the `microservice-focus` skill, invoked once by each workflow command:
 
-- **Auto-detection** — discovers services via `*/pyproject.toml` at root level
+- **Auto-detection** — discovers services by the rules in [service-discovery.md](skills/microservice-focus/references/service-discovery.md): uv workspace members first, else `*/pyproject.toml` and `services/*/pyproject.toml`
 - **Focus Gate** — each workflow command prompts for relevant services (or accepts `--services`)
 - **Dependency-aware execution** — plans with `services:` YAML frontmatter execute in topological order (wavefront pattern)
 - **Per-service context** — loads each service's README, dependencies, and structure before acting
@@ -286,6 +250,8 @@ All workflow commands accept `--services` (skips the service prompt only) and `-
 ```bash
 /workflows:brainstorm --services order-service,payment-service --non-interactive "add cross-service event bus"
 ```
+
+Without `--services`, pipeline mode focuses every discovered service, except that a spec's `## Services` section limits the spec copies and the plan split to the services it names.
 
 ### Documentation Output
 
@@ -334,7 +300,7 @@ The example README walks through brainstorm → plan → work → review on a cr
 
 See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
 
-**Current version: 4.4.0** — superpowers 7.1.0 sync; /workflows:review runs the Python reviewers; see CHANGELOG.
+**Current version: 5.0.0** — Python-only cut, merged reviewers, refreshed guidance; see CHANGELOG.
 
 ## Contributing
 

@@ -10,14 +10,14 @@ in a thread pool. Choose based on the I/O driver.
 Use `async def` when the route performs I/O with an async-native library (asyncpg,
 aiohttp, httpx, aioredis, motor).
 
+`DbSession` is the `Annotated[AsyncSession, Depends(get_db)]` alias defined under
+[asyncpg with SQLAlchemy](#asyncpg-with-sqlalchemy).
+
 ```python
 @router.get("/users/{user_id}")
-async def get_user(
-    user_id: int, db: AsyncSession = Depends(get_db),
-) -> UserResponse:
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalar_one_or_none()
-    if not user:
+async def get_user(user_id: int, db: DbSession) -> UserResponse:
+    user = await db.get(User, user_id)
+    if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return user
 ```
@@ -28,10 +28,13 @@ Use plain `def` when the route calls synchronous blocking libraries (psycopg2,
 requests, file I/O without aiofiles). FastAPI runs these in a thread pool automatically.
 
 ```python
+SyncDbSession = Annotated[Session, Depends(get_sync_db)]
+
+
 @router.get("/report")
-def generate_report(db: Session = Depends(get_sync_db)) -> ReportResponse:
+def generate_report(db: SyncDbSession) -> ReportResponse:
     # Sync ORM calls -- FastAPI runs this in a thread pool
-    data = db.query(SalesData).filter_by(year=2025).all()
+    data = db.scalars(select(SalesData).where(SalesData.year == 2025)).all()
     return build_report(data)
 ```
 
@@ -107,7 +110,7 @@ def send_notification_email(email: str, subject: str, body: str) -> None:
 async def create_user(
     user: UserCreate,
     background_tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db),
+    db: DbSession,
 ) -> UserResponse:
     new_user = await user_service.create(db, user)
     background_tasks.add_task(
@@ -219,13 +222,15 @@ async def websocket_room(websocket: WebSocket, room_id: str) -> None:
 ### WebSocket with Authentication
 
 ```python
-from fastapi import WebSocket, WebSocketDisconnect, Query
+from typing import Annotated
+
+from fastapi import Query, WebSocket, WebSocketDisconnect
 
 
 @app.websocket("/ws")
 async def authenticated_ws(
     websocket: WebSocket,
-    token: str = Query(...),
+    token: Annotated[str, Query()],
 ) -> None:
     user = await verify_token(token)
     if not user:
@@ -313,18 +318,25 @@ async def upload_large_file(file: UploadFile) -> dict:
 
 ### gather for Concurrent Requests
 
+An `AsyncSession` is not safe to share between concurrent tasks: SQLAlchemy requires one
+`AsyncSession` per task. Never pass the request's `DbSession` into `asyncio.gather()`.
+Either run the queries sequentially on the request session, or open a session per task.
+
 ```python
 import asyncio
 
 
+async def _with_session(fn, user_id: int):
+    async with async_session() as session:
+        return await fn(session, user_id)
+
+
 @router.get("/dashboard")
-async def dashboard(
-    user_id: int, db: AsyncSession = Depends(get_db),
-) -> DashboardResponse:
+async def dashboard(user_id: int) -> DashboardResponse:
     profile, orders, notifications = await asyncio.gather(
-        user_service.get_profile(db, user_id),
-        order_service.get_recent(db, user_id),
-        notification_service.get_unread(db, user_id),
+        _with_session(user_service.get_profile, user_id),
+        _with_session(order_service.get_recent, user_id),
+        _with_session(notification_service.get_unread, user_id),
     )
     return DashboardResponse(
         profile=profile,
@@ -419,6 +431,28 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 ```
 
+Share the dependency as an `Annotated` type alias so each route gets one session per
+request without repeating `Depends(...)`. This is the one definition of `get_db` /
+`DbSession` that the other references use. It only closes the session: with the default
+`scope="request"` its exit code runs after the response is sent, so it must not commit (for
+a committing dependency, see `sqlalchemy-patterns`, "Commit-on-Success Dependency"):
+
+```python
+from typing import Annotated
+
+from fastapi import Depends
+
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+
+@router.get("/users/{user_id}")
+async def get_user(user_id: int, db: DbSession) -> UserResponse:
+    ...
+```
+
+For models, queries, repositories and migrations, see the
+[sqlalchemy-patterns](../../sqlalchemy-patterns/SKILL.md) skill.
+
 ### Redis with redis-py (redis.asyncio)
 
 ```python
@@ -435,24 +469,45 @@ async def get_redis_pool() -> aioredis.Redis:
 
 ### httpx Connection Pool
 
+Create one client in `lifespan` and close it on shutdown, so connections are pooled across
+requests:
+
 ```python
+from contextlib import asynccontextmanager
+from typing import Annotated
+
 import httpx
-
-# Reuse client across requests for connection pooling
-http_client = httpx.AsyncClient(
-    timeout=30,
-    limits=httpx.Limits(
-        max_connections=100,
-        max_keepalive_connections=20,
-    ),
-)
+from fastapi import Depends, FastAPI, Request
 
 
-async def get_http_client() -> httpx.AsyncClient:
-    return http_client
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with httpx.AsyncClient(
+        timeout=30,
+        limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
+    ) as client:
+        app.state.http_client = client
+        yield
+
+
+def get_http_client(request: Request) -> httpx.AsyncClient:
+    return request.app.state.http_client
+
+
+HttpClient = Annotated[httpx.AsyncClient, Depends(get_http_client)]
 ```
 
 ## Testing Async Code
+
+Test FastAPI apps with AnyIO's pytest plugin (`@pytest.mark.anyio`), which FastAPI's own
+docs use; AnyIO is already a FastAPI dependency. The plugin's default `anyio_backend`
+fixture runs every test on all backends, so pin it to asyncio in the top-level
+`conftest.py`. If `pytest-asyncio` is also installed, leave it in its default strict mode:
+auto mode marks every async test as asyncio and takes over all async fixtures.
+
+`httpx.ASGITransport` does not run the app's lifespan. If tests need resources created in
+`lifespan`, wrap the client in `LifespanManager` from `asgi-lifespan` and pass
+`ASGITransport(app=manager.app)`.
 
 ### anyio with httpx.AsyncClient
 
@@ -461,6 +516,11 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from main import app
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
 
 
 @pytest.fixture
@@ -529,8 +589,9 @@ from unittest.mock import AsyncMock, patch
 
 @pytest.mark.anyio
 async def test_create_user_sends_email(client: AsyncClient):
+    # Patch the name where the route module looks it up, not where it is defined
     with patch(
-        "services.email.send_notification_email",
+        "routes.users.send_notification_email",
     ) as mock_send:
         response = await client.post(
             "/api/v1/users",

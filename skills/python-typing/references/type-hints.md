@@ -1,6 +1,6 @@
 # Python Type Hints Reference
 
-Comprehensive reference for modern Python 3.10+ type annotations.
+Comprehensive reference for Python type annotations on Python 3.12–3.14.
 
 ## Function Signatures
 
@@ -26,15 +26,15 @@ async def fetch(url: str, timeout: float = 30.0) -> bytes:
 ```python
 from collections.abc import Callable, Awaitable
 
-Handler = Callable[[Request], Response]
-AsyncHandler = Callable[[Request], Awaitable[Response]]
-Middleware = Callable[[Handler], Handler]
+type Handler = Callable[[Request], Response]
+type AsyncHandler = Callable[[Request], Awaitable[Response]]
+type Middleware = Callable[[Handler], Handler]
 
-def retry(fn: Callable[..., T], attempts: int = 3) -> T:
+def retry[T](fn: Callable[..., T], attempts: int = 3) -> T:
     ...
 ```
 
-## Modern Built-in Generic Syntax (3.10+)
+## Built-in Generic Syntax
 
 Use lowercase built-in types directly -- no imports from `typing` needed.
 
@@ -66,7 +66,6 @@ def stream(data: Iterable[bytes]) -> Iterator[str]:
 ## Union Types with `|` Syntax
 
 ```python
-# Modern syntax (3.10+)
 value: str | int = "hello"
 result: User | None = find_user(42)
 
@@ -79,54 +78,40 @@ def load(source: str | Path) -> bytes:
     ...
 ```
 
-## TypeVar and Bounded Generics
+## Generics: Type Parameter Syntax (PEP 695, Python 3.12+)
 
-### Basic TypeVar
+Declare type parameters inline on the function, class or alias. This is the default form for
+every project on Python 3.12–3.14. Type checkers infer variance for parameters declared this way,
+so there is no `covariant=`/`contravariant=` to get wrong.
+
+### Generic Functions
 
 ```python
-from typing import TypeVar
-
-T = TypeVar("T")
-
-def identity(x: T) -> T:
+def identity[T](x: T) -> T:
     return x
 
-def first_or_default(items: list[T], default: T) -> T:
+def first_or_default[T](items: list[T], default: T) -> T:
     return items[0] if items else default
 ```
 
-### Bounded TypeVar
+### Bounds and Constraints
 
 ```python
-from typing import TypeVar
+from pydantic import BaseModel
 
-Numeric = TypeVar("Numeric", bound=int | float)
+# Bound: any subtype of BaseModel
+def clone[M: BaseModel](model: M) -> M:
+    return model.model_copy()
 
-def clamp(value: Numeric, low: Numeric, high: Numeric) -> Numeric:
-    return max(low, min(value, high))
-```
-
-### Constrained TypeVar
-
-```python
-from typing import TypeVar
-
-StrOrBytes = TypeVar("StrOrBytes", str, bytes)
-
-def concat(a: StrOrBytes, b: StrOrBytes) -> StrOrBytes:
+# Constraints: exactly str or exactly bytes, never a mix
+def concat[S: (str, bytes)](a: S, b: S) -> S:
     return a + b
 ```
 
-### Parameterized Classes (Generic Classes)
+### Generic Classes
 
 ```python
-from typing import Generic, TypeVar
-
-T = TypeVar("T")
-K = TypeVar("K")
-V = TypeVar("V")
-
-class Stack(Generic[T]):
+class Stack[T]:
     def __init__(self) -> None:
         self._items: list[T] = []
 
@@ -140,7 +125,7 @@ class Stack(Generic[T]):
         return self._items[-1] if self._items else None
 
 
-class Registry(Generic[K, V]):
+class Registry[K, V]:
     def __init__(self) -> None:
         self._data: dict[K, V] = {}
 
@@ -151,30 +136,51 @@ class Registry(Generic[K, V]):
         return self._data.get(key)
 
 
-# Usage
 stack: Stack[int] = Stack()
-stack.push(42)
-
 registry: Registry[str, Handler] = Registry()
 ```
 
-### Python 3.12+ Syntax for Generics
+### ParamSpec, TypeVarTuple and Defaults
+
+`**P` declares a `ParamSpec`, `*Ts` a `TypeVarTuple`. Python 3.13 adds defaults (PEP 696):
+`[T = int]`. Bounds, constraints and defaults declared this way are evaluated lazily.
 
 ```python
-# 3.12+: TypeVar declared inline
-def first[T](items: list[T]) -> T | None:
-    return items[0] if items else None
+from collections.abc import Callable
 
-class Stack[T]:
+def call_twice[**P, R](fn: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> list[R]:
+    return [fn(*args, **kwargs), fn(*args, **kwargs)]
+
+class Page[T = dict[str, object]]:  # 3.13+
+    items: list[T]
+```
+
+Type parameters are scoped to their declaration: `T` from `class Stack[T]` is visible in the
+class body and its methods, not at module level after the class.
+
+### Legacy Form: `TypeVar` and `Generic`
+
+Use `TypeVar`/`Generic` only in code that must also run on Python < 3.12, or when maintaining
+existing code that already uses it. The names must match the assigned variable, and variance is
+explicit (invariant unless `covariant=True` / `contravariant=True` / `infer_variance=True`).
+
+```python
+from typing import Generic, TypeVar
+
+T = TypeVar("T")
+M = TypeVar("M", bound=BaseModel)
+S = TypeVar("S", str, bytes)
+
+def identity(x: T) -> T:
+    return x
+
+class Stack(Generic[T]):
     def __init__(self) -> None:
         self._items: list[T] = []
-
-    def push(self, item: T) -> None:
-        self._items.append(item)
-
-    def pop(self) -> T:
-        return self._items.pop()
 ```
+
+When migrating, replace each module-level `TypeVar` with a type parameter on the function or
+class that uses it and drop the `Generic[...]` base.
 
 ## Protocols (Structural Subtyping)
 
@@ -229,13 +235,11 @@ class User:
 ### Generic Protocol
 
 ```python
-from typing import Protocol, TypeVar
+from typing import Any, Protocol
 
-T_co = TypeVar("T_co", covariant=True)
-
-class Repository(Protocol[T_co]):
-    def get(self, id: int) -> T_co | None: ...
-    def list(self) -> list[T_co]: ...
+class Repository[T](Protocol):
+    def get(self, id: int) -> T | None: ...
+    def list(self) -> list[T]: ...
 
 class UserRepo:
     def get(self, id: int) -> User | None:
@@ -262,29 +266,24 @@ if isinstance(widget, Drawable):
     widget.draw(canvas)
 ```
 
-## TypeAlias
+## Type Aliases: the `type` Statement
 
-Declare explicit type aliases for readability.
+Declare aliases with the `type` statement (3.12+). The value is evaluated lazily, so an alias can
+refer to itself or to names defined later in the file without quotes. Aliases can be generic.
 
 ```python
-from typing import TypeAlias
-
-UserId: TypeAlias = int
-Headers: TypeAlias = dict[str, str]
-Middleware: TypeAlias = Callable[[Request, Handler], Response]
-JSON: TypeAlias = dict[str, "JSON"] | list["JSON"] | str | int | float | bool | None
+type UserId = int
+type Headers = dict[str, str]
+type JSON = dict[str, JSON] | list[JSON] | str | int | float | bool | None
+type Pair[T] = tuple[T, T]
 
 def fetch_user(user_id: UserId) -> User | None:
     ...
 ```
 
-### Python 3.12+ Type Statement
-
-```python
-# 3.12+
-type UserId = int
-type JSON = dict[str, JSON] | list[JSON] | str | int | float | bool | None
-```
+`typing.TypeAlias` (`UserId: TypeAlias = int`) is deprecated since Python 3.12 in favor of the
+`type` statement; it is not scheduled for removal, so leave existing uses alone unless the module
+is being modernized.
 
 ## TypedDict
 
@@ -449,13 +448,23 @@ class UserHandler:
 - **Heavy imports**: Large modules only needed for type annotations (e.g., `pandas`, `numpy`)
 - **Forward references**: Referencing a class before it is defined
 
-### Important Notes
+### Annotation Evaluation by Python Version
 
-- `from __future__ import annotations` makes all annotations strings at runtime (PEP 563),
-  enabling forward references everywhere in the module
-- Without `from __future__ import annotations`, use string literals for forward references:
-  `def process(self, user: "User") -> None`
-- Code inside `if TYPE_CHECKING:` never executes at runtime -- only type checkers see it
+- **Python 3.12 and 3.13** evaluate annotations eagerly. A name imported only under
+  `TYPE_CHECKING` must be quoted (`user: "User"`) or the module needs
+  `from __future__ import annotations` (PEP 563), which stores every annotation as a string.
+- **Python 3.14** defers evaluation (PEP 649/749): annotations are evaluated only when accessed,
+  so forward references and `TYPE_CHECKING`-only names need no quotes. Reading them at runtime
+  in the default `VALUE` format still raises `NameError` for names that do not exist at runtime;
+  use `annotationlib.get_annotations(obj, format=annotationlib.Format.FORWARDREF)` (or
+  `Format.STRING`) when introspecting.
+- On 3.14, `from __future__ import annotations` keeps its old stringifying behavior but is
+  deprecated, with removal not before Python 3.13 reaches end of life (2029). New code that
+  targets 3.14 only does not need it.
+- Code inside `if TYPE_CHECKING:` never executes at runtime -- only type checkers see it. Anything
+  that resolves annotations at runtime (Pydantic models, `typing.get_type_hints()`) needs the
+  real import, not a guarded one. See the `from __future__ import
+  annotations` section of [pydantic-patterns.md](./pydantic-patterns.md).
 
 ## mypy Configuration Best Practices
 
@@ -551,14 +560,11 @@ def process_list(items: list[Any]) -> None:
 Preserve parameter types through decorators.
 
 ```python
-from typing import Concatenate, ParamSpec, TypeVar
 from collections.abc import Callable
 from functools import wraps
+from typing import Concatenate
 
-P = ParamSpec("P")
-R = TypeVar("R")
-
-def with_logging(fn: Callable[P, R]) -> Callable[P, R]:
+def with_logging[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
     @wraps(fn)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         logger.info("Calling %s", fn.__name__)
@@ -566,7 +572,7 @@ def with_logging(fn: Callable[P, R]) -> Callable[P, R]:
     return wrapper
 
 # Concatenate adds parameters to the front
-def with_user(
+def with_user[**P, R](
     fn: Callable[Concatenate[User, P], R],
 ) -> Callable[P, R]:
     @wraps(fn)

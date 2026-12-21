@@ -54,7 +54,7 @@
 ### Depth
 - **Fast:** stack + `code-simplicity-reviewer` only
 - **Thorough:** stack + all selected focus areas
-- **Comprehensive:** thorough + `git-history-analyzer, data-integrity-guardian`
+- **Comprehensive:** thorough + `git-history-analyzer`
 
 ### Auto-configure defaults
 Always include: `python-quality-reviewer, pytest-reviewer, code-simplicity-reviewer, security-sentinel, performance-oracle`
@@ -70,9 +70,9 @@ Base Python reviewers + `code-simplicity-reviewer`.
 |----------|-------|
 | Django | `django-patterns` |
 | DRF | `django-drf` |
-| Celery | `django-async` |
+| Celery | `celery-channels` |
 | FastAPI | `fastapi-patterns` |
-| SQLAlchemy | `fastapi-sqlalchemy` |
+| SQLAlchemy | `sqlalchemy-patterns` |
 | PostgreSQL | `postgresql-patterns` |
 | PostGIS | `postgis-patterns` |
 

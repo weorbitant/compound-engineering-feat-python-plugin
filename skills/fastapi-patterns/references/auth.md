@@ -1,5 +1,10 @@
 # Authentication and Authorization
 
+Every dependency below uses `Annotated[T, Depends(...)]`. `DbSession` is the
+`Annotated[AsyncSession, Depends(get_db)]` alias from
+[async-patterns.md](./async-patterns.md#asyncpg-with-sqlalchemy); `Annotated` is imported
+from `typing`.
+
 ## OAuth2 Password Flow
 
 ### Setup OAuth2PasswordBearer
@@ -16,6 +21,8 @@ the Bearer token from the `Authorization` header automatically.
 ### Login Endpoint
 
 ```python
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 
@@ -24,8 +31,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/token")
 async def login(
-    form_data: OAuth2PasswordRequestForm = Depends(),
-    db: AsyncSession = Depends(get_db),
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    db: DbSession,
 ) -> TokenResponse:
     user = await authenticate_user(db, form_data.username, form_data.password)
     if not user:
@@ -120,7 +127,7 @@ def decode_token(token: str) -> TokenPayload:
 @router.post("/refresh")
 async def refresh_token(
     refresh_token: str,
-    db: AsyncSession = Depends(get_db),
+    db: DbSession,
 ) -> TokenResponse:
     token_data = decode_token(refresh_token)
     if token_data.type != "refresh":
@@ -149,8 +156,8 @@ api_key_header = APIKeyHeader(name="X-API-Key")
 
 
 async def verify_api_key(
-    api_key: str = Depends(api_key_header),
-    db: AsyncSession = Depends(get_db),
+    api_key: Annotated[str, Depends(api_key_header)],
+    db: DbSession,
 ) -> APIClient:
     client = await db.execute(
         select(APIClient).where(APIClient.key == api_key, APIClient.is_active),
@@ -175,7 +182,7 @@ api_key_query = APIKeyQuery(name="api_key")
 
 
 async def verify_api_key_query(
-    api_key: str = Depends(api_key_query),
+    api_key: Annotated[str, Depends(api_key_query)],
 ) -> APIClient:
     ...
 ```
@@ -190,9 +197,9 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 async def get_current_client(
-    bearer: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    api_key: str | None = Depends(api_key_header),
-    db: AsyncSession = Depends(get_db),
+    bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    api_key: Annotated[str | None, Depends(api_key_header)],
+    db: DbSession,
 ):
     if bearer:
         return await authenticate_bearer(db, bearer.credentials)
@@ -207,8 +214,8 @@ async def get_current_client(
 
 ```python
 async def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: DbSession,
 ) -> User:
     token_data = decode_token(token)
     if token_data.type != "access":
@@ -225,7 +232,7 @@ async def get_current_user(
 
 ```python
 async def get_current_active_user(
-    user: User = Depends(get_current_user),
+    user: Annotated[User, Depends(get_current_user)],
 ) -> User:
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Inactive user")
@@ -233,7 +240,7 @@ async def get_current_active_user(
 
 
 async def get_current_superuser(
-    user: User = Depends(get_current_active_user),
+    user: Annotated[User, Depends(get_current_active_user)],
 ) -> User:
     if not user.is_superuser:
         raise HTTPException(status_code=403, detail="Superuser required")
@@ -242,8 +249,8 @@ async def get_current_superuser(
 
 @router.get("/admin/users")
 async def admin_list_users(
-    user: User = Depends(get_current_superuser),
-    db: AsyncSession = Depends(get_db),
+    user: Annotated[User, Depends(get_current_superuser)],
+    db: DbSession,
 ) -> list[UserResponse]:
     ...
 ```
@@ -268,7 +275,7 @@ class RoleChecker:
         self.allowed_roles = allowed_roles
 
     async def __call__(
-        self, user: User = Depends(get_current_active_user),
+        self, user: Annotated[User, Depends(get_current_active_user)],
     ) -> User:
         if user.role not in self.allowed_roles:
             raise HTTPException(
@@ -291,7 +298,7 @@ async def delete_item(item_id: int) -> dict:
 async def update_item(
     item_id: int,
     item: ItemUpdate,
-    user: User = Depends(require_editor),
+    user: Annotated[User, Depends(require_editor)],
 ) -> ItemResponse:
     ...
 ```
@@ -301,8 +308,8 @@ async def update_item(
 ```python
 async def get_owned_item(
     item_id: int,
-    user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db),
+    user: Annotated[User, Depends(get_current_active_user)],
+    db: DbSession,
 ) -> Item:
     item = await db.get(Item, item_id)
     if not item:
@@ -315,8 +322,8 @@ async def get_owned_item(
 @router.put("/items/{item_id}")
 async def update_item(
     item: ItemUpdate,
-    existing: Item = Depends(get_owned_item),
-    db: AsyncSession = Depends(get_db),
+    existing: Annotated[Item, Depends(get_owned_item)],
+    db: DbSession,
 ) -> ItemResponse:
     ...
 ```
@@ -341,8 +348,8 @@ oauth2_scheme = OAuth2PasswordBearer(
 
 async def get_current_user_with_scopes(
     security_scopes: SecurityScopes,
-    token: str = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: DbSession,
 ) -> User:
     token_data = decode_token(token)
     user = await db.get(User, int(token_data.sub))
@@ -366,14 +373,16 @@ async def get_current_user_with_scopes(
 ### Using Scopes in Routes
 
 ```python
+from typing import Annotated
+
 from fastapi import Security
 
 
 @router.get("/items")
 async def list_items(
-    user: User = Security(
-        get_current_user_with_scopes, scopes=["items:read"],
-    ),
+    user: Annotated[
+        User, Security(get_current_user_with_scopes, scopes=["items:read"])
+    ],
 ) -> list[ItemResponse]:
     ...
 
@@ -381,9 +390,9 @@ async def list_items(
 @router.post("/items")
 async def create_item(
     item: ItemCreate,
-    user: User = Security(
-        get_current_user_with_scopes, scopes=["items:write"],
-    ),
+    user: Annotated[
+        User, Security(get_current_user_with_scopes, scopes=["items:write"])
+    ],
 ) -> ItemResponse:
     ...
 
@@ -391,9 +400,9 @@ async def create_item(
 @router.delete("/items/{item_id}")
 async def delete_item(
     item_id: int,
-    user: User = Security(
-        get_current_user_with_scopes, scopes=["items:delete"],
-    ),
+    user: Annotated[
+        User, Security(get_current_user_with_scopes, scopes=["items:delete"])
+    ],
 ) -> dict:
     ...
 ```
@@ -484,8 +493,8 @@ from fastapi import Cookie, Response
 @router.post("/auth/login")
 async def login(
     response: Response,
-    form_data: OAuth2PasswordRequestForm = Depends(),
-    db: AsyncSession = Depends(get_db),
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    db: DbSession,
 ) -> dict:
     user = await authenticate_user(db, form_data.username, form_data.password)
     if not user:
@@ -506,8 +515,8 @@ async def login(
 
 @router.get("/me")
 async def get_me(
-    session: str | None = Cookie(None),
-    db: AsyncSession = Depends(get_db),
+    db: DbSession,
+    session: Annotated[str | None, Cookie()] = None,
 ) -> UserResponse:
     if not session:
         raise HTTPException(status_code=401, detail="Not authenticated")
@@ -549,9 +558,9 @@ async def create_session(
 
 
 async def get_session_user(
-    session: str | None = Cookie(None),
-    redis: aioredis.Redis = Depends(get_redis),
-    db: AsyncSession = Depends(get_db),
+    redis: Annotated[aioredis.Redis, Depends(get_redis)],
+    db: DbSession,
+    session: Annotated[str | None, Cookie()] = None,
 ) -> User:
     if not session:
         raise HTTPException(status_code=401, detail="Not authenticated")

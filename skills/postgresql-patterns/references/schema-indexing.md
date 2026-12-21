@@ -34,42 +34,31 @@ CREATE TABLE events (
 
 ### UUID Primary Keys
 
-Use `gen_random_uuid()` (PostgreSQL 13+) for distributed-safe primary keys. Avoid
-`uuid_generate_v4()` which requires the `uuid-ossp` extension.
+Use `gen_random_uuid()` (built in since PostgreSQL 13) for random (v4) keys. Avoid
+`uuid_generate_v4()`, which needs the `uuid-ossp` extension.
+
+Random UUIDs scatter inserts across the B-tree. A time-ordered UUIDv7 keeps new keys at the
+right edge of the index, like a sequence, while staying safe to generate anywhere:
 
 ```sql
+-- PostgreSQL 18+: uuidv7() is built in (uuidv4() is an alias of gen_random_uuid())
 CREATE TABLE orders (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id UUID PRIMARY KEY DEFAULT uuidv7(),
     order_number BIGINT GENERATED ALWAYS AS IDENTITY,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ```
 
-When using UUIDs as primary keys, consider a sequential UUID variant (UUIDv7) to reduce
-B-tree index fragmentation:
-
 ```python
 import uuid
-from uuid import UUID
 
-def uuid7() -> UUID:
-    """Generate a UUIDv7 with millisecond precision for better index locality."""
-    import time
-    import os
-
-    timestamp_ms = int(time.time() * 1000)
-    rand_bytes = os.urandom(10)
-
-    uuid_bytes = (
-        timestamp_ms.to_bytes(6, "big")
-        + rand_bytes[:2]
-        + rand_bytes[2:]
-    )
-    uuid_bytes = bytearray(uuid_bytes)
-    uuid_bytes[6] = (uuid_bytes[6] & 0x0F) | 0x70  # version 7
-    uuid_bytes[8] = (uuid_bytes[8] & 0x3F) | 0x80  # variant 2
-    return UUID(bytes=bytes(uuid_bytes))
+order_id = uuid.uuid7()  # Python 3.14+: RFC 9562 UUIDv7, monotonic within a millisecond
 ```
+
+On PostgreSQL 15-17 with Python 3.12-3.13 there is no built-in v7 generator: keep
+`gen_random_uuid()`, or generate v7 in the application with a maintained package. A v7 key
+carries its creation time (anyone holding the ID can read it back); do not expose it where
+that matters.
 
 ### JSONB
 
@@ -145,7 +134,7 @@ CREATE INDEX idx_orders_status ON orders (status);
 -- Range queries
 CREATE INDEX idx_orders_created ON orders (created_at);
 
--- Multi-column: place equality columns first, range columns last
+-- Multi-column: equality columns first, then the range column (see Composite Indexes)
 CREATE INDEX idx_orders_status_created ON orders (status, created_at);
 ```
 
@@ -272,21 +261,41 @@ CREATE UNIQUE INDEX idx_users_active_email ON users (email)
 
 ### Column Order
 
-Place columns in this order: equality filters, range filters, sort columns.
+Equality-filtered columns always go first. Only the equality columns plus the first range
+column narrow the part of the index that is scanned; conditions on later columns are checked
+in the index, not used to seek. "Most selective first" is the wrong rule when that column is
+filtered by a range. A range column that is also the `ORDER BY` column goes right after the
+equality columns, and options A and B below coincide: `WHERE tenant_id = ? AND created_at > ?
+ORDER BY created_at` → `(tenant_id, created_at)`.
+
+An index returns rows in its column order, so after a range column rows come out ordered by
+(range column, next column). A sort column avoids the `Sort` step only when every column
+before it is equality-filtered. With both a range filter and an `ORDER BY`, pick one:
+
+- **A. Equality, then sort, then range** -- the index delivers the order and the range is
+  checked as a filter inside the index, not used as a bound. Choose it for `ORDER BY ... LIMIT n`
+  (feeds, "latest N") when the range keeps most rows, so the first `n` index entries are found fast.
+- **B. Equality, then range** (sort column last or left out) -- the range bounds the scan and
+  PostgreSQL sorts what it returns. Choose it when the range is selective (returns few rows) or
+  there is no `LIMIT`, so the sort is cheap.
 
 ```sql
--- Query: WHERE status = 'active' AND created_at > '2024-01-01' ORDER BY priority
-CREATE INDEX idx_tasks_status_created_priority
-    ON tasks (status, created_at, priority);
+-- Query: WHERE status = 'active' AND created_at > X ORDER BY priority LIMIT 20
+CREATE INDEX idx_tasks_status_priority_created ON tasks (status, priority, created_at); -- A
+CREATE INDEX idx_tasks_status_created ON tasks (status, created_at);                    -- B
 
--- The index supports these queries efficiently:
--- WHERE status = 'active'
--- WHERE status = 'active' AND created_at > X
--- WHERE status = 'active' AND created_at > X ORDER BY priority
--- It does NOT efficiently support:
--- WHERE created_at > X  (skips leading column)
--- WHERE priority = 1    (skips leading columns)
+-- (status, created_at) serves, without a Sort step:
+-- WHERE status = 'active' ORDER BY created_at
+-- WHERE status = 'active' AND created_at > X ORDER BY created_at
+-- It does NOT order rows by any other column after the created_at range.
+-- Before PG 18 it does not serve WHERE created_at > X (leading column omitted);
+-- PG 18 skip scan can, when status has few distinct values.
 ```
+
+PostgreSQL 18 adds B-tree skip scan: a query that omits the leading column can still use the
+index when that column has few distinct values. Do not design around it; order columns for
+the queries you run and confirm with `EXPLAIN ANALYZE` (look for a `Sort` node; PG 18 also
+shows `Index Searches`).
 
 ### Covering Indexes (INCLUDE)
 
@@ -326,6 +335,17 @@ CREATE UNIQUE INDEX idx_users_active_email ON users (LOWER(email))
 ALTER TABLE order_items ADD CONSTRAINT uq_order_product
     UNIQUE (order_id, product_id);
 ```
+
+By default NULLs are distinct, so `UNIQUE (tenant_id, external_ref)` accepts any number of
+rows with a NULL `external_ref`. PostgreSQL 15+ can treat NULLs as equal:
+
+```sql
+ALTER TABLE accounts ADD CONSTRAINT uq_accounts_tenant_ref
+    UNIQUE NULLS NOT DISTINCT (tenant_id, external_ref);
+```
+
+Django 5.0+: `UniqueConstraint(fields=[...], name=..., nulls_distinct=False)`; it needs
+PostgreSQL 15+, and other backends ignore it.
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: reproduce-bug
-description: Reproduce and investigate a bug using logs, console inspection, and browser screenshots
+description: Reproduce a bug as a failing pytest test using logs and code inspection
 argument-hint: "[GitHub issue number]"
 disable-model-invocation: true
 ---
@@ -11,103 +11,53 @@ Look at github issue #$ARGUMENTS and read the issue description and comments.
 
 Before reproducing anything, invoke the `superpowers:systematic-debugging` skill and follow it.
 
-## Phase 1: Log Investigation
+Deliverable: a failing pytest test in the affected service's `tests/`, named `test_reproduces_<slug>`, plus the command that runs it. Stop once the test fails for the stated reason. Do not fix the bug.
 
-Run the following research agents in parallel (Agent tool) to investigate the bug:
+## Phase 1: Investigate
+
+Extract from the issue: steps to reproduce, expected vs actual behavior, environment, and any error messages or stack traces.
+
+Run the following research agents in parallel (Agent tool):
 
 1. Agent `py-micro-superpowers:research:repo-research-analyst` (issue_description)
 2. Agent `py-micro-superpowers:research:git-history-analyzer` (issue_description)
 
-Include the `<focus_context>` block (from the `microservice-focus` skill) in each spawned agent's prompt so the agents stay scoped to the relevant service(s).
+In multi-service mode, include the `<focus_context>` block (from the `microservice-focus` skill) in each spawned agent's prompt so the agents stay scoped to the relevant service(s).
 
-Think about the places it could go wrong looking at the codebase. Look for logging output we can look for.
+Think about where it could go wrong. Look for logging output that helps, and rerun the agents with what you learn until the cause is clear. Check existing tests and fixtures for the intended behavior.
 
-Run the agents again to find any logs that could help us reproduce the bug.
+## Phase 2: Write the failing test
 
-Keep running these agents until you have a good idea of what is going on.
+Before writing the test, load the `py-micro-superpowers:pytest-patterns` skill (Skill tool).
 
-## Phase 2: Visual Reproduction with agent-browser
+Pick the affected service and the existing test module closest to the failing code (`<service>/tests/...`). Add `test_reproduces_<slug>` there, using existing fixtures and factories. Assert the expected behavior from the issue, so the test fails while the bug exists.
 
-If the bug is UI-related or involves user flows, use agent-browser CLI to visually reproduce it.
+Detect the runner with the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection"): walk up from `<service>` to the repo root; the first directory that matches decides (uv workspace members share the root `uv.lock`):
 
-### Step 0: Verify agent-browser Installation
+- `uv.lock` -> `uv run`
+- `poetry.lock` or `[tool.poetry]` in its `pyproject.toml` -> `poetry run`
+- no match up to the repo root -> bare
 
-```bash
-command -v agent-browser >/dev/null 2>&1 && echo "Ready" || (echo "Installing..." && npm install -g agent-browser && agent-browser install)
-```
-
-If installation fails, inform the user and skip to Phase 3.
-
-### Step 1: Verify Server is Running
+Run it:
 
 ```bash
-agent-browser open "http://localhost:8000"
-agent-browser snapshot -i
+bash -c 'cd <service> && <runner> pytest <path>::<test> -x'
 ```
 
-If server not running, inform user to start it (`python manage.py runserver` for Django, `uvicorn` for FastAPI).
+Run it twice to confirm it fails consistently and for the stated reason (not an import error, fixture error or typo). Then vary the input once to check the failure is not incidental. For Django/FastAPI bugs, also check DB constraints and model/schema validation on the code path. Then classify the issue:
 
-### Step 2: Navigate to Affected Area
+- **Confirmed**: the test fails for the reason in the issue
+- **Cannot reproduce**: the test passes or the steps do not apply; record what was tried
+- **Not a bug**: behavior matches the spec, tests or docs
+- **Environment or data issue**: depends on configuration or specific data states; state which
 
-Based on the issue description, navigate to the relevant page:
+Only a Confirmed bug yields a committed-ready failing test. For other classifications, remove the test and explain.
 
-```bash
-agent-browser open "http://localhost:8000/[affected_route]"
-agent-browser snapshot -i
-```
-
-### Step 3: Capture Screenshots
-
-Take screenshots at each step of reproducing the bug:
-
-```bash
-agent-browser screenshot "bug-[issue]-step-1.png"
-```
-
-### Step 4: Follow User Flow
-
-Reproduce the exact steps from the issue:
-
-1. **Read the issue's reproduction steps**
-2. **Execute each step using agent-browser:**
-   - `agent-browser click @ref` for clicking elements
-   - `agent-browser fill @ref "text"` for filling forms
-   - `agent-browser snapshot -i` to see the current state
-   - `agent-browser screenshot filename.png` to capture evidence
-
-3. **Check page for errors:**
-   ```bash
-   agent-browser snapshot -i
-   ```
-   Look for error messages, stack traces, or unexpected content in the snapshot output.
-
-### Step 5: Capture Bug State
-
-When you reproduce the bug:
-
-1. Take a screenshot of the bug state
-2. Document any visible errors in the snapshot
-3. Document the exact steps that triggered it
-
-```bash
-agent-browser screenshot "bug-[issue]-reproduced.png"
-```
-
-## Phase 3: Document Findings
-
-**Reference Collection:**
-
-- [ ] Document all research findings with specific file paths (e.g., `src/apps/payments/views.py:42`)
-- [ ] Include screenshots showing the bug reproduction
-- [ ] List errors found in snapshots if any
-- [ ] Document the exact reproduction steps
-
-## Phase 4: Report Back
+## Phase 3: Report Back
 
 Add a comment to the issue with:
 
-1. **Findings** - What you discovered about the cause
-2. **Reproduction Steps** - Exact steps to reproduce (verified)
-3. **Screenshots** - Visual evidence of the bug (upload captured screenshots)
-4. **Relevant Code** - File paths and line numbers
-5. **Suggested Fix** - If you have one
+1. **Classification** - Confirmed / Cannot reproduce / Not a bug / Environment or data issue
+2. **Findings** - What you discovered about the cause, with file paths and line numbers (e.g., `src/apps/payments/views.py:42`)
+3. **Failing Test** - File path, test name, the exact run command and a short excerpt of the failure output
+4. **Suggested Fix** - If you have one

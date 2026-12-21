@@ -1,6 +1,7 @@
 ---
 name: microservice-focus
-description: Use when a workflow command needs to detect multi-service monorepos, prompt for service scope, and propagate `<focus_context>` to sub-agents. Triggers when `--services` is passed, when focus context already exists in the conversation, or when multiple `pyproject.toml` files exist one level down or in a uv workspace.
+description: Use when a workflow command runs in a multi-service monorepo (microservice, uv workspace), when `--services` is passed, when focus context already exists in the conversation, or when multiple `pyproject.toml` files exist one level down.
+user-invocable: false
 ---
 
 # Microservice Focus
@@ -24,7 +25,11 @@ The skill expects to find one of the following, in priority order:
 
 1. **Parse `--services` if present.** Skip the interactive prompt and use those services as the focused set. `--services` only skips this prompt; it does not turn on pipeline mode. Pipeline mode is on only when `--non-interactive` is in the arguments; never call `AskUserQuestion` in pipeline mode.
 2. **Discover services on disk** when no explicit list was given. See [service-discovery.md](./references/service-discovery.md) for the exact glob and parsing rules.
-3. **If multi-service and no explicit list:** use `AskUserQuestion` to prompt the user with the discovered services as multi-select options. See [focus-gate.md](./references/focus-gate.md) for the prompt format. **Pipeline branch:** in `--non-interactive` mode with no `--services`, use all discovered services when discovery finds 2+, else single-service mode; never call `AskUserQuestion`.
+3. **If multi-service (discovery finds 2+) and no explicit list:**
+   - **Interactive** (no `--non-interactive`): use `AskUserQuestion` to prompt the user with the discovered services as multi-select options. See [focus-gate.md](./references/focus-gate.md) for the prompt format.
+   - **Pipeline** (`--non-interactive`, no `--services`): use every discovered service as the focused set, with no prompt; never call `AskUserQuestion`.
+
+   With 0 or 1 discovered services, return single-service mode in both cases.
 4. **Load each focused service's context:** `{service}/CLAUDE.md` if it exists, else the first 50 lines of `{service}/README.md`; plus `pyproject.toml` and `src/` structure. Cross-reference internal dependencies to build the dependency map.
 5. **Build the `<focus_context>` block.** See [focus-context-block.md](./references/focus-context-block.md) for the canonical template.
 6. **Return** the service list + the `<focus_context>` block to the caller. The caller is responsible for injecting it into the prompts of any sub-agents or sub-skills it invokes.

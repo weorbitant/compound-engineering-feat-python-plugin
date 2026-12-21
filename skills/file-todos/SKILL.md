@@ -1,7 +1,6 @@
 ---
 name: file-todos
-description: This skill should be used when managing the file-based todo tracking system in the todos/ directory. It provides workflows for creating todos, managing status and dependencies, conducting triage, and integrating with slash commands and code review processes.
-model: sonnet
+description: Use when managing the file-based todo system in the todos/ directory: creating todos, updating status or dependencies, triaging, or linking todos from code review.
 disable-model-invocation: true
 ---
 
@@ -86,9 +85,9 @@ More in [references/workflows.md](./references/workflows.md).
 
 | Trigger | Flow | Tool |
 |---------|------|------|
-| Code review | `/workflows:review` → findings → `/triage` → todos | Review agent + skill |
+| Code review | `/workflows:review --todos` → findings → `/triage` → todos | Review agent + skill |
 | PR comments | `/resolve-pr-parallel` → individual fixes → todos | gh CLI + skill |
-| Code TODOs | `/resolve_todo_parallel` → fixes + complex todos | Agent + skill |
+| Code TODOs | `/resolve-todos` → fixes + complex todos | Agent + skill |
 | Planning | Brainstorm → create todo → work → complete | Skill |
 | Feedback | Discussion → create → triage → work | Skill + slash |
 
