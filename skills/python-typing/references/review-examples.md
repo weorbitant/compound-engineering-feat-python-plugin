@@ -120,10 +120,10 @@ if TYPE_CHECKING:
 def process_payment(user: "User", service: "PaymentService") -> bool:
     ...
 
-# FAIL -- Pydantic resolves field annotations at runtime; a guard-only import
-# leaves the model incomplete ("not fully defined") on every Python version,
-# unless a module that imports both models calls `Customer.model_rebuild()`
-# (the documented fix for cyclic model imports)
+# FAIL unless a module that imports both calls `Customer.model_rebuild()`
+# (the documented fix for cyclic model imports) -- Pydantic resolves field
+# annotations at runtime, so a guard-only import leaves the model incomplete
+# ("not fully defined") on every Python version
 if TYPE_CHECKING:
     from myapp.models import Address
 

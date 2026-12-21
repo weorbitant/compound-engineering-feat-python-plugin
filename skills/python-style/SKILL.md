@@ -115,15 +115,16 @@ Common emoji prefixes:
 | Emoji | Usage |
 |-------|-------|
 | ✅ 🎉 | Success, completion |
-| ❌ 🔥 | Failure, error |
-| ⚠️ | Warning, degraded state |
-| 🚀 ⚙️ | Starting a process |
+| ❌ 🔥 🛑 | Failure, error |
+| ⚠️ ⏳ | Warning, degraded state |
+| 🚀 ⚙️ ▶️ | Starting a process |
 | 🔍 | Debug, inspection |
+| 📋 | Info, progress |
 | 🔄 | Retry, refresh |
 | 📥 | Receiving data |
 | 📤 📦 | Sending data, packaging |
 | 🗑️ 🧹 | Deletion, cleanup |
-| 🔒 🔑 | Auth, security |
+| 🔒 🔑 🛡️ | Auth, security |
 
 ## Module Structure
 

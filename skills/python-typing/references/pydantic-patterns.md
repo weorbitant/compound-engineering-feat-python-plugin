@@ -301,8 +301,9 @@ class Config(BaseModel):
 ## Nested Models and Forward References
 
 Pydantic resolves field annotations at runtime, when the class is created. A name that does not
-exist yet leaves the model incomplete; using it raises `PydanticUserError` ("`X` is not fully
-defined") until the name exists and `model_rebuild()` is called.
+exist yet leaves the model incomplete. Pydantic retries the rebuild automatically on first use and
+raises `PydanticUserError` ("`X` is not fully defined") if the name still cannot be resolved; call
+`model_rebuild()` proactively after defining it.
 
 ```python
 from pydantic import BaseModel

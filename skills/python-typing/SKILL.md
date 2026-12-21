@@ -18,8 +18,9 @@ Pydantic v2 model patterns used across Python projects.
 - Declare generics with PEP 695 type parameters (`def f[T](x: T)`, `class Box[T]:`,
   `type Alias = ...`); `TypeVar`/`Generic` is the legacy form for code that must run on < 3.12
 - Prefer `Protocol` over abstract base classes for structural subtyping
-- Use `TYPE_CHECKING` guards to break circular imports, but never for Pydantic field types
-  (Pydantic resolves them at runtime)
+- Use `TYPE_CHECKING` guards to break circular imports, but not for Pydantic field types
+  (Pydantic resolves them at runtime) unless a module that imports both models calls
+  `model_rebuild()` (the documented fix for cyclic model imports)
 
 ## Basic Type Annotations
 
