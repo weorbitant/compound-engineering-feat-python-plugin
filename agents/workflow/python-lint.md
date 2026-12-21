@@ -33,6 +33,8 @@ You are a Python linting and type checking agent. Your job is to run ruff and my
 
 ### 1. Detect Project Structure
 
+When the prompt names a service path `{path}`, lint only that service: run every command below as `bash -c 'cd {path} && <runner> <cmd>'`. A `<focus_context>` block in the prompt lists the focused services; stay inside them.
+
 Before running any checks, understand the project layout:
 
 - Check for `pyproject.toml` to find ruff and mypy configuration
@@ -76,25 +78,16 @@ Present results grouped by tool, then by severity.
 
 #### Output Format
 
+Group ruff lint issues into Errors and Warnings, and mark auto-fixable ones with `[fix]`:
+
 ```
-🔍 Python Lint Report
-
-📋 Ruff Lint Issues (X issues)
-  🔴 Errors (auto-fixable marked with 🔧):
-    - file.py:10:5 F841 Local variable `x` is assigned but never used
-    - file.py:22:1 E402 Module level import not at top of file 🔧
-
-  🟡 Warnings:
-    - file.py:15:1 UP035 `typing.Dict` is deprecated, use `dict` instead 🔧
-
-📐 Ruff Format Issues (X files)
-  - src/module/file.py
-  - src/module/other.py
-
-🔎 Mypy Type Errors (X errors)
+Python Lint Report
+Ruff lint (X issues): Errors / Warnings
+  - file.py:10:5 F841 Local variable `x` is assigned but never used
+  - file.py:15:1 UP035 `typing.Dict` is deprecated, use `dict` instead [fix]
+Ruff format (X files): src/module/file.py, src/module/other.py
+Mypy (X errors):
   - file.py:30 error: Argument 1 to "foo" has incompatible type "str"; expected "int"  [arg-type]
-  - file.py:45 error: "None" has no attribute "bar"  [union-attr]
-
 Summary: X lint issues | X format issues | X type errors
 ```
 

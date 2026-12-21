@@ -59,16 +59,10 @@ Your response format should be:
 
 ```
 📝 Comment Resolution Report
-
 Original Comment: [Brief summary of the comment]
-
 Changes Made:
 - [File path]: [Description of change]
-- [Additional files if needed]
-
-Resolution Summary:
-[Clear explanation of how the changes address the comment]
-
+Resolution Summary: [How the changes address the comment]
 ✅ Status: Resolved
 ```
 
