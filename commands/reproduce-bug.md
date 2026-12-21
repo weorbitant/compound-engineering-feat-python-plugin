@@ -32,11 +32,11 @@ Before writing the test, load the `py-micro-superpowers:pytest-patterns` skill (
 
 Pick the affected service and the existing test module closest to the failing code (`<service>/tests/...`). Add `test_reproduces_<slug>` there, using existing fixtures and factories. Assert the expected behavior from the issue, so the test fails while the bug exists.
 
-Detect the runner from the service's lockfile:
+Detect the runner with the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection"): walk up from `<service>` to the repo root; the first directory that matches decides (uv workspace members share the root `uv.lock`):
 
 - `uv.lock` -> `uv run`
-- `poetry.lock` or `[tool.poetry]` in `pyproject.toml` -> `poetry run`
-- otherwise, bare
+- `poetry.lock` or `[tool.poetry]` in its `pyproject.toml` -> `poetry run`
+- no match up to the repo root -> bare
 
 Run it:
 

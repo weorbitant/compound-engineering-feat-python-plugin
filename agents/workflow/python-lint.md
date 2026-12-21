@@ -37,7 +37,7 @@ Before running any checks, understand the project layout:
 
 - Check for `pyproject.toml` to find ruff and mypy configuration
 - Determine if the project uses `src/` layout or flat layout
-- Pick `<runner>` by lockfile: `uv.lock` → `uv run`; `poetry.lock` or `[tool.poetry]` in `pyproject.toml` → `poetry run`; otherwise nothing (run `<cmd>` directly). Every command below uses it.
+- Pick `<runner>` by the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection"): walk up from the directory being linted to the repo root, and the first directory with `uv.lock` → `uv run`, or with `poetry.lock` or `[tool.poetry]` in its `pyproject.toml` → `poetry run`; no match → nothing (run `<cmd>` directly). Walking up matters because uv workspace members share the root `uv.lock`. Every command below uses it.
 - Check for existing ruff and mypy configuration sections in `pyproject.toml`, `ruff.toml`, `mypy.ini`, or `setup.cfg`
 
 ### 2. Run Ruff Lint Check
