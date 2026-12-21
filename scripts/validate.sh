@@ -204,6 +204,53 @@ stale=$(grep -rnE 'TodoWrite|MultiEdit|Task tool|py-micro-superpowers:research:'
 [ -z "$stale" ] || err "stale tool names or agent refs (use Agent, Edit, task list, py-micro-superpowers:<agent>):
 $stale"
 
+# 16. Reference integrity: slash commands, superpowers:<skill>, py-micro-superpowers:<x> must exist
+python3 - <<'PY' || fail=1
+import glob, os, re, sys
+SP = {"brainstorming","diagnosing-superpowers","dispatching-parallel-agents","executing-plans",
+      "finishing-a-development-branch","receiving-code-review","requesting-code-review",
+      "subagent-driven-development","systematic-debugging","test-driven-development",
+      "using-git-worktrees","using-superpowers","verification-before-completion",
+      "writing-plans","writing-skills"}
+BUILTIN = {"plugin","model","setup","services","code-review","simplify","init","clear","config"}
+skills = {os.path.basename(os.path.dirname(f)) for f in glob.glob("skills/*/SKILL.md")}
+agents = {os.path.basename(f)[:-3] for f in glob.glob("agents/**/*.md", recursive=True)}
+cmds = set()
+for f in glob.glob("commands/**/*.md", recursive=True):
+    cmds.add(os.path.basename(f)[:-3])
+    m = re.search(r"^name:\s*(\S+)", open(f).read(), re.M)
+    if m: cmds.add(m.group(1).strip("\"'"))
+valid_slash = cmds | skills | BUILTIN
+files = glob.glob("commands/**/*.md", recursive=True) + glob.glob("agents/**/*.md", recursive=True) \
+      + glob.glob("skills/**/*.md", recursive=True) + ["README.md"]
+bad = False
+def fail(f, n, msg):
+    global bad
+    bad = True
+    print(f"FAIL: {f}:{n}: {msg}", file=sys.stderr)
+for f in sorted(files):
+    for n, line in enumerate(open(f), 1):
+        # table rows outside README list routes/examples, not invocations
+        if f == "README.md" or not line.lstrip().startswith("|"):
+            for m in re.finditer(r"`/([A-Za-z][\w:-]*)(?:\s[^`]*)?`", line):
+                if m.group(1) not in valid_slash:
+                    fail(f, n, f"unknown slash command /{m.group(1)}")
+        for m in re.finditer(r"(?<![\w-])superpowers:([a-z][a-z0-9-]*)", line):
+            if m.group(1) not in SP:
+                fail(f, n, f"unknown superpowers skill superpowers:{m.group(1)}")
+        for m in re.finditer(r"py-micro-superpowers:([a-z][a-z0-9-]*)", line):
+            if m.group(1) not in agents | skills:
+                fail(f, n, f"unknown plugin ref py-micro-superpowers:{m.group(1)}")
+sys.exit(1 if bad else 0)
+PY
+
+# 17. No hardcoded config dir (only ${CLAUDE_CONFIG_DIR:-$HOME/.claude} is allowed)
+hard=$(grep -rnE '(~|\$HOME)/\.claude' commands agents skills scripts \
+  --exclude=validate.sh --exclude-dir=tests \
+  | grep -vE '\$\{CLAUDE_CONFIG_DIR:-\$HOME/\.claude\}' || true)
+[ -z "$hard" ] || err "hardcoded config dir (use \${CLAUDE_CONFIG_DIR:-\$HOME/.claude}):
+$hard"
+
 if [ "$fail" -ne 0 ]; then
   echo; echo "Validation FAILED." >&2; exit 1
 fi
