@@ -5,6 +5,37 @@ All notable changes to py-micro-superpowers will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.0] - 2026-12-21
+
+### Changed
+- Synced with superpowers 7.1.0, which is now required.
+- `/workflows:review` dispatches the Python reviewer roster itself, in parallel, plus superpowers' baseline reviewer; findings use the new `review-contract` format.
+- `/workflows:review` skips `python-lint` and `agent-native-reviewer` in `review_agents` with a note, and skips listed agents that don't exist as plugin agent files (including project-local `.claude/agents/`) with a warning.
+- Review and research agents are read-only (`disallowedTools: Edit, Write, NotebookEdit`) and honor `<focus_context>`.
+- `/workflows:work` runs one executor per per-service plan in wave order, in a single workspace via `using-git-worktrees`.
+- `/workflows:work` no longer has `Force parallel`, commits quality-gate changes, no longer takes a screenshot step, and hands shipping to `superpowers:finishing-a-development-branch` (deferred items and rulings go in the PR).
+- `/workflows:brainstorm` handles the five 7.1 size outcomes, runs a light gate after build outcomes, and commits the spec split by path.
+- `/workflows:plan` per-service plan headers carry Goal/Architecture and the service's whole-suite test command.
+- Without `--services`, `--non-interactive` focuses every discovered service.
+- `microservice-focus` handles uv workspaces and has one context rule.
+- Repository URLs point to weorbitant/py-micro-superpowers.
+- `services-pane` 0.1.2 accepts task IDs like A1, 6b, 2.1.
+
+### Added
+- `review-contract` skill: shared output format for review agents.
+- `--non-interactive` flag on all four workflow commands.
+- `scripts/validate.sh` checks 9-17 (versions, frontmatter, skill size, reference integrity, config dir, stale tool names) and a dependency-check test.
+- CI runs shellcheck and a non-blocking mod job.
+
+### Fixed
+- Dependency check reads `installed_plugins.json`, requires superpowers 7.1.0 and warns via `systemMessage`; optional-tool warnings are dropped.
+- `/deepen-plan` keeps research inside tasks, scopes discovery and respects `CLAUDE_CONFIG_DIR`.
+- `/reproduce-bug` and `/triage` fixes; stale tool names and agent references replaced; `/report-bug` and `best-practices-researcher` config paths.
+
+### Upgrade notes
+- `python-lint` and `agent-native-reviewer` in `review_agents` are now skipped; run `/setup` to refresh the roster.
+- Known limitation: `deployment-verification-agent` emits contract findings only in this release (no Go/No-Go checklist; restored in 5.0.0).
+
 ## [4.3.1] - 2026-12-21
 
 ### Fixed

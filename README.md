@@ -7,10 +7,10 @@
 <p align="center"><strong>Superpowers for Python microservices.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-4.3.1-6366f1" alt="Version 4.3.1"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-4.4.0-6366f1" alt="Version 4.4.0"></a>
   <img src="https://img.shields.io/badge/agents-25-4b8bbe" alt="25 agents">
   <img src="https://img.shields.io/badge/commands-17-4b8bbe" alt="17 commands">
-  <img src="https://img.shields.io/badge/skills-21-4b8bbe" alt="21 skills">
+  <img src="https://img.shields.io/badge/skills-22-4b8bbe" alt="22 skills">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
@@ -91,13 +91,14 @@ Commands use the `workflows:` prefix to avoid collisions with Claude Code built-
 |---------|---------|
 | `/workflows:brainstorm` | Explore requirements before planning (delegates to `superpowers:brainstorming`) |
 | `/workflows:plan` | Generate implementation plans (delegates to `superpowers:writing-plans`) |
-| `/workflows:work` | Execute a plan with Python quality gates (`--method subagent` → `superpowers:subagent-driven-development`, `--method native` → `superpowers:executing-plans`; `--no-ship` stops after the quality gate, before the PR) |
-| `/workflows:review` | Multi-agent Python code review (delegates to `superpowers:requesting-code-review`) |
+| `/workflows:work` | Execute a plan with Python quality gates, one executor run per per-service plan in wave order in a single workspace, then hand shipping to `superpowers:finishing-a-development-branch` (`--method subagent` → `superpowers:subagent-driven-development`, `--method native` → `superpowers:executing-plans`; `--no-ship` stops after the quality gate, before the PR) |
+| `/workflows:review` | Dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer; findings use the `review-contract` format |
 
 Each workflow command:
 - Loads project-specific skills from the `py-micro-superpowers.local.md` configuration
 - Auto-detects multi-service monorepos and adjusts behavior accordingly
 - Propagates service context to all sub-agents to prevent focus loss
+- Accepts `--non-interactive` (all four commands): never asks questions; without `--services` it focuses every discovered service
 
 ## Utility Commands
 
@@ -128,6 +129,8 @@ Agents run as sub-processes during workflows, grouped by specialization. A 3-tie
 Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by the plugin's skills for deep reference. When a finding hinges on version-specific library behavior they aren't certain of, they verify it against live docs through the bundled context7 MCP server rather than asserting from memory.
 
 ### Review
+
+> `python-lint` runs in `/workflows:work`'s quality gate; `agent-native-reviewer` is no longer part of `/workflows:review`. Both still exist until 5.0.0. Review and research agents are read-only.
 
 | Agent | Model | Focus |
 |-------|-------|-------|
@@ -172,7 +175,7 @@ Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by 
 | `pr-comment-resolver` | sonnet | PR comment resolution |
 | `spec-flow-analyzer` | opus | User flow gap analysis |
 
-## Skills (21)
+## Skills (22)
 
 Skills provide domain knowledge that agents and workflows load on demand — reference documentation, conventions, and patterns. Process primitives (brainstorming, planning, TDD, git worktrees, parallel agents) come from the `superpowers` plugin.
 
@@ -199,6 +202,9 @@ Skills provide domain knowledge that agents and workflows load on demand — ref
 ### Architecture & Design
 - **`agent-native-architecture`** — Agent-native app patterns (action parity, context injection, shared workspace)
 - **`frontend-design`** — Production-grade frontend interfaces
+
+### Review
+- **`review-contract`** — Shared finding format preloaded by every review agent
 
 ### Microservice Support
 - **`microservice-focus`** — Service discovery, `--services` parsing, multi-service prompting, `<focus_context>` construction
@@ -326,7 +332,7 @@ The example README walks through brainstorm → plan → work → review on a cr
 
 See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
 
-**Current version: 4.3.1** — services-pane fixes and a stricter `validate.sh`; see CHANGELOG.
+**Current version: 4.4.0** — superpowers 7.1.0 sync; /workflows:review runs the Python reviewers; see CHANGELOG.
 
 ## Contributing
 

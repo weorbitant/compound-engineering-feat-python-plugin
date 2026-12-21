@@ -39,7 +39,7 @@ commands/
 └── *.md        # Utility commands
 
 skills/
-└── *.md        # All skills at root level
+└── <name>/SKILL.md   # One directory per skill
 ```
 
 ## Command Naming Convention
