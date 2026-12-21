@@ -97,10 +97,29 @@ These are living pipeline artifacts. Do not create todos for their removal.
 3. **Baseline template.** Do not load the `superpowers:requesting-code-review` skill. Find upstream's template directly:
 
    ```bash
-   ls -d "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/cache/*/superpowers/*/skills/requesting-code-review/code-reviewer.md 2>/dev/null | sort -V | tail -1
+   python3 - "$(git rev-parse --show-toplevel)" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" <<'PY'
+   import json, os, re, sys
+   root, cfg = sys.argv[1], sys.argv[2]
+   path = os.path.join(cfg, "plugins", "installed_plugins.json")
+   def ver(v):
+       return tuple(int(x) for x in re.findall(r"\d+", v.split("-")[0])[:3])
+   try:
+       best = None
+       for name, entries in json.load(open(path)).get("plugins", {}).items():
+           if not name.startswith("superpowers@"):
+               continue
+           for e in entries:
+               if e.get("scope") == "user" or e.get("projectPath") == root:
+                   if best is None or ver(e["version"]) > ver(best["version"]):
+                       best = e
+       if best and ver(best["version"]) >= (7, 1, 0):
+           print(os.path.join(best["installPath"], "skills/requesting-code-review/code-reviewer.md"))
+   except Exception:
+       pass
+   PY
    ```
 
-   Read that file (the highest installed version) and take the prompt inside its code block. If nothing matches or the file has no code block, skip the baseline reviewer and print one line: `Baseline reviewer skipped (superpowers code-reviewer.md not found)`. Continue with the rest of the review.
+   Empty output means skip. Otherwise read the printed file and take the prompt inside its code block. If the output is empty, the file is missing, or it has no code block, skip the baseline reviewer and print one line: `Baseline reviewer skipped (superpowers >= 7.1.0 code-reviewer.md not found)`. Continue with the rest of the review.
 4. **Dispatch, in one message**, all of the following Agent calls in parallel:
    - One per roster agent from Step 3, the conditional agent from Step 5 (once), and the always-on `code-simplicity-reviewer` (once, even if already in the roster). Use the `subagent_type` resolved by the Step 3 rule: `py-micro-superpowers:<dir>:<agent>` for plugin agents (the always-on agent is `py-micro-superpowers:review:code-simplicity-reviewer`; the conditional agent is `py-micro-superpowers:review:migration-reviewer`), `<agent>` for project agents. Each prompt contains:
      - the review target and diff range (`git diff BASE_SHA...HEAD_SHA`);
