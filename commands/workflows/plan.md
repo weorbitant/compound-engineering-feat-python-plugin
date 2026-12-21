@@ -30,7 +30,7 @@ Read `py-micro-superpowers.local.md` in the project root (if it doesn't exist bu
 
 Invoke the `microservice-focus` skill. It will:
 
-- Parse `--services` from `$ARGUMENTS` if present.
+- Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present; either one puts the skill in pipeline mode, with no `AskUserQuestion`).
 - Otherwise discover services via `Glob("*/pyproject.toml")` and prompt the user via `AskUserQuestion` if multiple services exist.
 - Return the list of focused services + a `<focus_context>` block.
 
@@ -70,11 +70,16 @@ If Step 2 returned a non-empty service list, **after the superpowers skill retur
            reason: "<inferred from focus context or asked>"
    ```
 
-   Determine dependencies from the `<focus_context>` block's `dependencies:` section. Ask the user to confirm or adjust the graph before writing the final plan.
+   Determine dependencies from the `<focus_context>` block's `dependencies:` section. Ask the user to confirm or adjust the graph before writing the final plan (pipeline mode: don't ask; use the inferred graph).
 
 3. **Per-service plan files** — for each focused service, write a copy of the plan to `{service}/docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md` (create the directory with `mkdir -p` first). Each per-service plan gets YAML frontmatter containing only `status: active`. Do not copy the `services:` section into per-service plans: a per-service run must not pick up the whole dependency graph. Each per-service plan contains the tasks scoped to that service, the acceptance criteria, and the file changes for that service only. Task implementers only ever see their own plan file, so carry the shared header into every per-service plan:
    - **`**Spec:**` pointer** — rewrite it to that service's spec copy (`{service}/docs/superpowers/specs/...`) when one exists; otherwise keep the original path.
-   - **`## Global Constraints`** — copy verbatim.
+   - **`**Goal:**` and `**Architecture:**`** — copy from the root plan.
+   - **`## Global Constraints`** — copy verbatim, then add two lines for this service:
+     - `- Test command (whole suite, run from repo root): bash -c 'cd {service} && <runner> pytest'`, where `<runner>` is `uv run` if `{service}/uv.lock` exists, `poetry run` if `{service}/poetry.lock` exists or `{service}/pyproject.toml` has `[tool.poetry]`, and nothing otherwise (bare `pytest`).
+     - `- Service: {service} ({path}); stack: {stack}; depends on: {deps or none}`, taken from the `<focus_context>` block.
+
+     superpowers copies everything above the first `### Task` heading into each task brief, so every implementer and reviewer gets these lines. The test command is one argv (executors run it without a shell), hence `bash -c`.
    - **`**Interfaces:**` blocks** — keep each task's block verbatim, so cross-service signatures are not lost in the split.
    - **`## Review Focus`** — give each item to the service whose code it exercises, together with the test that pins it. Items that span services stay in the root overview.
 

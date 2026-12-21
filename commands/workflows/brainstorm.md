@@ -32,7 +32,7 @@ If no config exists or no `workflow_skills` key is present, proceed without addi
 
 Invoke the `microservice-focus` skill. It will:
 
-- Parse `--services` from `$ARGUMENTS` if present.
+- Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present; either one puts the skill in pipeline mode, with no `AskUserQuestion`).
 - Otherwise discover services via `Glob("*/pyproject.toml")` and prompt the user via `AskUserQuestion` if multiple services exist.
 - Return the list of focused services + a `<focus_context>` block.
 
@@ -43,28 +43,42 @@ In single-service mode, the skill returns an empty service list and empty focus 
 Invoke the `superpowers:brainstorming` skill. Pass:
 
 - The user's feature description from `<feature_description>` as the topic.
+- A note that the user invoked brainstorming via `/workflows:brainstorm`, so they asked for it.
 - The `<focus_context>` block returned from Step 2 (so the superpowers skill includes it in any sub-agent prompts it spawns).
 - A note that any Python `workflow_skills` listed above are already loaded in the conversation as additional context.
 - An instruction to include the `<focus_context>` block in the builder-check subagent prompt it dispatches.
 - **An instruction to return control to this wrapper once the design is approved, instead of invoking `superpowers:writing-plans`.** This wrapper owns the plan handoff so `/workflows:plan` can run the focus gate and the per-service split.
 
-The superpowers skill drives the rest of the conversation: it draws out intent, plays back what it heard, sizes the work, and (for a project) writes the design and runs the builder check. It returns once the user approves the description. Control then returns to this wrapper.
+The superpowers skill drives the rest of the conversation: it draws out intent, plays back what it heard, and sizes the work. Control then returns to this wrapper.
 
 ### Size outcome
 
-`superpowers:brainstorming` (v7+) picks one of three sizes:
+`superpowers:brainstorming` (7.1+) ends in one of five outcomes:
 
-| Size | What exists afterwards | This wrapper then |
-|------|------------------------|-------------------|
-| Quick, clear task | Nothing written; the task is done | Skip Step 4. Report what was done. |
-| Small change | Description agreed in chat | Skip Step 4. Restate the agreed description; the user builds it through the normal workflow. |
-| Project | Approved spec at `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` | Run Step 4 (multi-service only), then suggest `/workflows:plan`. |
+| Outcome | What happens | This wrapper then |
+|---------|--------------|-------------------|
+| Quick task | Done at once | Light gate. Report what was done. |
+| One-file tool | Built at once, with stated defaults | Light gate. Report what was built. |
+| Change shown whole | Built after the user's yes | Light gate. Report what was changed. |
+| Small change | Short spec at `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` | Step 4, then suggest `/workflows:plan`. |
+| Project | Full spec plus builder check, same path | Step 4, then suggest `/workflows:plan`. |
+
+### Light gate
+
+The three build outcomes write code without `/workflows:work`'s quality gate, so check it here. For each service with changed files (map `git status --porcelain` paths to their `*/pyproject.toml` directories; the repo root in single-service mode), run with that service's runner (`uv.lock` → `uv run`; `poetry.lock` or `[tool.poetry]` → `poetry run`; otherwise bare):
+
+1. `ruff check`
+2. `ruff format --check`
+3. `mypy .`, or the type checker the project configures
+4. `pytest -q`
+
+Report pass/fail per service with the failing output. Don't auto-fix, and don't ask (pipeline mode included); the user decides what to do next.
 
 ## Step 4: Multi-service spec post-processing (multi-service only)
 
 `superpowers:brainstorming` always writes ONE spec to the default path: `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`. It does not know about per-service paths.
 
-If Step 2 returned a non-empty service list **and** brainstorming wrote a spec, **after the superpowers skill returns**, this wrapper post-processes the spec:
+Run this step whenever brainstorming wrote a file under `docs/superpowers/specs/` (small change or project) **and** Step 2 returned a non-empty service list. After the superpowers skill returns, this wrapper post-processes the spec, without asking (pipeline mode included):
 
 1. Read the spec at `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`.
 2. For each focused service, write a copy to `{service}/docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` (create the directory with `mkdir -p` first).
@@ -78,7 +92,13 @@ If Step 2 returned a non-empty service list **and** brainstorming wrote a spec, 
    - **lib-common**: Shared DTOs used by both services
    ```
 
-4. **Delete** the original root-level `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` to avoid duplication. (In single-service mode, this deletion does NOT happen — the root spec stays.)
+4. Commit the split by path, so nothing else already staged goes in with it:
+
+   ```bash
+   git rm -q -- <root spec>
+   git add -- <per-service copies>
+   git commit -m "docs: split spec per service" -- <root spec> <per-service copies>
+   ```
 
 In single-service mode (Step 2 returned empty service list), this entire step is skipped — the root-level spec is the final artifact.
 
@@ -86,7 +106,7 @@ In single-service mode (Step 2 returned empty service list), this entire step is
 
 After the superpowers skill returns, summarize:
 
-- The size brainstorming chose.
-- Spec path(s) written (project size only).
+- The outcome brainstorming reached.
+- For the build outcomes: the light gate result per service.
+- For a small change or project: spec path(s) written, and the next step `/workflows:plan <spec-path>`.
 - The focused services (if multi-service mode).
-- Suggested next step for project size: `/workflows:plan <spec-path>`. For a small change, no plan step is needed.
