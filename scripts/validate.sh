@@ -182,6 +182,9 @@ if command -v claude >/dev/null 2>&1; then
   claude plugin validate . >/dev/null 2>&1 || err "claude plugin validate failed for root plugin"
 fi
 
+# 13. Dependency-check hook behaves (installed_plugins.json parsing, JSON output)
+bash scripts/tests/check-dependencies.test.sh >/dev/null || err "scripts/tests/check-dependencies.test.sh failed"
+
 if [ "$fail" -ne 0 ]; then
   echo; echo "Validation FAILED." >&2; exit 1
 fi

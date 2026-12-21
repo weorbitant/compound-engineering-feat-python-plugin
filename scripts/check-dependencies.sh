@@ -1,74 +1,47 @@
 #!/bin/bash
-# Check external dependencies (some required, some optional) and warn if missing
+# SessionStart hook: verify the REQUIRED superpowers plugin is installed and recent enough.
+# Silent (exit 0) when fine. Otherwise prints {"systemMessage": "..."} on stdout (shown to
+# the user as a warning) and still exits 0. Optional tools are documented in the README.
 
-missing=()
+MIN_SUPERPOWERS="7.1.0"
+installed="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
 
-# Check agent-browser (required for browser automation features)
-if ! command -v agent-browser &> /dev/null; then
-  missing+=("agent-browser")
+# Highest version across all superpowers@* entries; empty when none.
+sp_version=""
+if [ -f "$installed" ]; then
+  sp_version=$(python3 - "$installed" <<'PY' 2>/dev/null
+import json, re, sys
+try:
+    plugins = json.load(open(sys.argv[1])).get("plugins", {})
+except Exception:
+    sys.exit(0)
+best = None
+for key, entries in plugins.items():
+    if key.split("@")[0] != "superpowers" or not isinstance(entries, list):
+        continue
+    for e in entries:
+        v = str(e.get("version", ""))
+        m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v)
+        if m:
+            t = tuple(int(x) for x in m.groups())
+            if best is None or t > best[0]:
+                best = (t, v)
+if best:
+    print(best[1])
+PY
+)
 fi
 
-# Check rclone (required for cloud file uploads)
-if ! command -v rclone &> /dev/null; then
-  missing+=("rclone")
+problem=""
+if [ -z "$sp_version" ]; then
+  problem="[REQUIRED] superpowers is not installed. Install:
+  /plugin marketplace add anthropics/claude-plugins-official
+  /plugin install superpowers@claude-plugins-official"
+elif [ "$(printf '%s\n%s\n' "$MIN_SUPERPOWERS" "$sp_version" | sort -V | head -n1)" != "$MIN_SUPERPOWERS" ]; then
+  problem="[REQUIRED] superpowers $sp_version is older than $MIN_SUPERPOWERS. Update with: /plugin update superpowers"
 fi
 
-# Check superpowers plugin (REQUIRED — provides workflow primitives)
-MIN_SUPERPOWERS="7.0.0"
-plugins_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins"
-outdated_superpowers=""
-if ! find "$plugins_dir/" -type d -name "superpowers" 2>/dev/null | grep -q .; then
-  missing+=("superpowers")
-else
-  # Newest installed version = highest semver-named dir under cache/*/superpowers/
-  sp_version=$(find "$plugins_dir"/cache/*/superpowers -mindepth 1 -maxdepth 1 -type d 2>/dev/null \
-    | sed 's#.*/##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
-  if [ -n "$sp_version" ] && \
-     [ "$(printf '%s\n%s\n' "$MIN_SUPERPOWERS" "$sp_version" | sort -V | head -n1)" != "$MIN_SUPERPOWERS" ]; then
-    outdated_superpowers="$sp_version"
-  fi
-fi
+[ -z "$problem" ] && exit 0
 
-# If nothing is missing or outdated, exit silently
-if [ ${#missing[@]} -eq 0 ] && [ -z "$outdated_superpowers" ]; then
-  exit 0
-fi
-
-if [ ${#missing[@]} -eq 0 ]; then
-  echo "[py-micro-superpowers] superpowers $outdated_superpowers is installed, but the workflow commands assume $MIN_SUPERPOWERS+ behavior.
-  Update with: /plugin update superpowers" >&2
-  exit 0
-fi
-
-# Build warning message
-warning="[py-micro-superpowers] Dependencies not found:"
-
-if [[ " ${missing[*]} " =~ " agent-browser " ]]; then
-  warning="$warning
-  - [OPTIONAL] agent-browser — browser automation, /test-browser, /feature-video, design agents
-    Install: npm install -g agent-browser && agent-browser install"
-fi
-
-if [[ " ${missing[*]} " =~ " rclone " ]]; then
-  warning="$warning
-  - [OPTIONAL] rclone — cloud file uploads for /feature-video
-    Install: https://rclone.org/install/"
-fi
-
-if [[ " ${missing[*]} " =~ " superpowers " ]]; then
-  warning="$warning
-  - [REQUIRED] superpowers — provides brainstorming, planning, execution, review primitives
-    Install: /plugin marketplace add anthropics/claude-plugins-official
-             /plugin install superpowers@claude-plugins-official"
-fi
-
-if [ -n "$outdated_superpowers" ]; then
-  warning="$warning
-  - [REQUIRED] superpowers $outdated_superpowers is older than $MIN_SUPERPOWERS — update with: /plugin update superpowers"
-fi
-
-warning="$warning
-Run the install commands above. [REQUIRED] dependencies must be installed for the workflow commands to work."
-
-echo "$warning" >&2
+python3 -c 'import json,sys; print(json.dumps({"systemMessage": "[py-micro-superpowers] " + sys.argv[1]}))' "$problem"
 exit 0
