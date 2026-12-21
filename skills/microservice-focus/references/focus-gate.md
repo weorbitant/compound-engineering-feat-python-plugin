@@ -49,4 +49,6 @@ Cache these loads — the same focused service may be referenced multiple times 
 
 ## Pipeline mode
 
-Pipeline mode is on when `--non-interactive` or `--services` is in the command arguments. In pipeline mode, **never call `AskUserQuestion`**. With `--services`, use the given list and skip the gate. With only `--non-interactive`, use every discovered service when discovery finds 2+, else single-service mode.
+Pipeline mode is on only when `--non-interactive` is in the command arguments. In pipeline mode, **never call `AskUserQuestion`**. With `--non-interactive` and `--services`, use the given list. With only `--non-interactive`, use every discovered service when discovery finds 2+, else single-service mode.
+
+`--services` on its own is not pipeline mode: it skips this gate (the given list is the focused set), and the calling command still asks its other questions.

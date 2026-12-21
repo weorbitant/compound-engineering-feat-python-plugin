@@ -96,7 +96,7 @@ Without these, all workflows behave identically to single-service mode.
 
 ### Focus Context Propagation
 
-When spawning sub-agents via Task tool, include a standardized `<focus_context>` block:
+When spawning sub-agents via the Agent tool, include a standardized `<focus_context>` block:
 
 ```
 <focus_context>
@@ -106,15 +106,15 @@ When spawning sub-agents via Task tool, include a standardized `<focus_context>`
 </focus_context>
 ```
 
-All commands and skills MUST include this block when spawning sub-agents to prevent focus loss in nested delegation chains. The full Focus Gate protocol and `<focus_context>` template now live in the `microservice-focus` skill. Workflow commands invoke that skill once instead of inlining the logic.
+All commands and skills MUST include this block when spawning sub-agents to prevent focus loss in nested delegation chains. Exception: superpowers' own executor implementer and reviewer subagents (`subagent-driven-development`, `executing-plans`) don't get it; they get the service slice from the plan header instead. The full Focus Gate protocol and `<focus_context>` template now live in the `microservice-focus` skill. Workflow commands invoke that skill once instead of inlining the logic.
 
 ### Pipeline Mode
 
-All workflow commands accept `--services` and `--non-interactive` arguments for automated invocation. Pipeline mode is on when either is present:
-- `/workflows:brainstorm --services service-a,service-b "feature description"`
-- When services are provided as arguments, skip the focus gate entirely
+All workflow commands accept `--services` and `--non-interactive` arguments for automated invocation. Pipeline mode is on only when `--non-interactive` is present:
+- `/workflows:brainstorm --services service-a,service-b --non-interactive "feature description"`
+- When services are provided as arguments, skip the focus gate (service selection) entirely; `--services` alone does not suppress other questions
 - `--non-interactive` without `--services` uses every discovered service, with no prompts
-- In pipeline mode, never call AskUserQuestion
+- In pipeline mode (`--non-interactive`), never call AskUserQuestion
 
 ### Doc Output in Multi-Service Mode
 

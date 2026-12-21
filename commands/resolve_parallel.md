@@ -32,4 +32,4 @@ Always run all in parallel subagents for each item. Include the `<focus_context>
 ### 4. Commit & Resolve
 
 - Commit changes
-- Ask the user before running `git push`, then push to remote. In pipeline mode (`--services` or `--non-interactive` in arguments), never ask: skip the push and report the branch as unpushed.
+- Ask the user before running `git push`, then push to remote. In pipeline mode (`--non-interactive` in arguments), never ask: skip the push and report the branch as unpushed.

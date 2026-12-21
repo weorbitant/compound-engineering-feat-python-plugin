@@ -65,7 +65,7 @@ Always run all in parallel subagents for each item. Include the `<focus_context>
 bash ${CLAUDE_PLUGIN_ROOT}/skills/resolve-pr-parallel/scripts/resolve-pr-thread THREAD_ID
 ```
 
-- Ask the user before running `git push`, then push to remote. In pipeline mode (`--services` or `--non-interactive` in arguments), never ask: skip the push and report the branch as unpushed.
+- Ask the user before running `git push`, then push to remote. In pipeline mode (`--non-interactive` in arguments), never ask: skip the push and report the branch as unpushed.
 
 ### 5. Verify
 

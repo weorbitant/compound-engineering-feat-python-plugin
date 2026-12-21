@@ -32,7 +32,7 @@ If no config exists or no `workflow_skills` key is present, proceed without addi
 
 Invoke the `microservice-focus` skill. It will:
 
-- Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present; either one puts the skill in pipeline mode, with no `AskUserQuestion`).
+- Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present). `--services` skips the service prompt; `--non-interactive` puts the skill in pipeline mode, with no `AskUserQuestion`.
 - Otherwise discover services via `Glob("*/pyproject.toml")` and prompt the user via `AskUserQuestion` if multiple services exist.
 - Return the list of focused services + a `<focus_context>` block.
 
@@ -48,6 +48,7 @@ Invoke the `superpowers:brainstorming` skill. Pass:
 - A note that any Python `workflow_skills` listed above are already loaded in the conversation as additional context.
 - An instruction to include the `<focus_context>` block in the builder-check subagent prompt it dispatches.
 - **An instruction to return control to this wrapper when it finishes a build outcome (quick task, one-file tool, change shown whole) or once the spec is approved, instead of invoking `superpowers:writing-plans`.** This wrapper owns the plan handoff so `/workflows:plan` can run the focus gate and the per-service split.
+- **Pipeline mode** (`--non-interactive` in `$ARGUMENTS`; `--services` alone does not count): an instruction to take the feature description as the full intent, ask no questions (no `AskUserQuestion`, no clarifying or approval questions), make and record its own calls in the spec (as stated assumptions), and write and approve the spec without waiting for the user.
 
 The superpowers skill drives the rest of the conversation: it draws out intent, plays back what it heard, and sizes the work. Control then returns to this wrapper.
 
