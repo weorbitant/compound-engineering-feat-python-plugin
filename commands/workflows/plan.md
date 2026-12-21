@@ -28,15 +28,20 @@ Read `py-micro-superpowers.local.md` in the project root (or the legacy config f
 
 ## Step 2: Microservice Focus
 
+**Spec scope (first).** If the input is a spec path whose spec has a `## Services` section (brainstorm may have set the scope), check each service it names (by name or path) against the services found by the discovery rules in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md`. A named service that discovery did not find: in pipeline mode, stop with the error `Spec names service <name>, which service discovery did not find.`; otherwise print a one-line warning and leave it out. Then:
+
+- **Pipeline mode without `--services`:** forward the spec's services to the skill as `--services`. The focused list is exactly those services; nothing else from discovery is merged in, and Step 4 splits only into them.
+- **Otherwise** (`--services` given, or interactive): after the skill returns, merge the spec's services into the focused list.
+
+Without a `## Services` section, the focused list is what the skill returns.
+
 Invoke the `microservice-focus` skill. It will:
 
 - Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present). `--services` skips the service prompt; `--non-interactive` puts the skill in pipeline mode, with no `AskUserQuestion`.
-- Without `--services`, discover services (see the skill's discovery rules). Outside pipeline mode, prompt via `AskUserQuestion` if multiple services exist; in pipeline mode, use every discovered service without asking.
+- Without `--services`, discover services (see the skill's discovery rules). Outside pipeline mode, prompt via `AskUserQuestion` if multiple services exist; in pipeline mode, use every discovered service without asking (unless the spec scope rule above forwarded the spec's services).
 - Return the list of focused services + a `<focus_context>` block.
 
 In single-service mode, the skill returns an empty service list and empty focus context. Skip Step 4.
-
-If the input was a spec path, **also** check the spec for a `## Services` section. If present, merge those services into the focused list (the spec may have established scope during brainstorm).
 
 ## Step 3: Delegate to superpowers
 
