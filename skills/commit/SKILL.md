@@ -1,7 +1,6 @@
 ---
 name: commit
-description: Analyze changes, group into logical units, and create conventional commits with gitmoji. Use when committing code changes.
-model: sonnet
+description: Use when committing code changes and the changes need grouping into logical units with conventional commit messages and gitmoji.
 allowed-tools: Bash, Read, Grep, Glob, AskUserQuestion
 user-invocable: true
 disable-model-invocation: true

@@ -1,7 +1,7 @@
 ---
 name: python-typing
-description: Apply modern Python 3.12+ type annotations and Pydantic v2 patterns. Use when writing type-safe Python code, designing data models, adding type hints to existing code, or integrating Pydantic with frameworks like FastAPI or Django Ninja.
-model: haiku
+description: Use when adding or reviewing Python 3.12+ type annotations (PEP 695), designing data models, or using Pydantic v2 with FastAPI or Django Ninja.
+user-invocable: false
 ---
 
 # Python Typing

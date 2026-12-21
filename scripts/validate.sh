@@ -304,6 +304,33 @@ hard=$(grep -rnE '(~|\$HOME|\$\{HOME\}|"\$HOME")/\.claude' commands agents skill
 [ -z "$hard" ] || err "hardcoded config dir (use \${CLAUDE_CONFIG_DIR:-\$HOME/.claude}):
 $hard"
 
+# 18. Skill conventions: description starts with "Use when", no model: key
+for md in skills/*/SKILL.md; do
+  [ -f "$md" ] || continue
+  python3 - "$md" <<'PY' || err "$md: description must start with 'Use when' and frontmatter must not set model:"
+import re, sys
+t = open(sys.argv[1]).read()
+m = re.match(r"---\n(.*?)\n---", t, re.S)
+lines = m.group(1).split("\n") if m else []
+val = ""
+for i, l in enumerate(lines):
+    if l.startswith("description:"):
+        rest = l[len("description:"):].strip()
+        if rest in (">", "|", ">-", "|-", ">+", "|+"):
+            block = []
+            for nxt in lines[i + 1:]:
+                if nxt and not nxt[0].isspace():
+                    break
+                block.append(nxt.strip())
+            val = " ".join(b for b in block if b)
+        else:
+            val = rest.strip("\"'")
+        break
+has_model = any(l.startswith("model:") for l in lines)
+sys.exit(0 if val.startswith("Use when") and not has_model else 1)
+PY
+done
+
 if [ "$fail" -ne 0 ]; then
   echo; echo "Validation FAILED." >&2; exit 1
 fi

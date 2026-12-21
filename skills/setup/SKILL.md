@@ -1,7 +1,6 @@
 ---
 name: setup
-description: Configure which review agents and workflow skills run for a project by auto-detecting the Python stack and writing py-micro-superpowers.local.md. Use when setting up the plugin in a new project or reconfiguring review agents and workflow skills.
-model: sonnet
+description: Use when setting up the plugin in a new project, or reconfiguring which review agents and workflow skills run via py-micro-superpowers.local.md.
 disable-model-invocation: true
 ---
 

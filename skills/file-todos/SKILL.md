@@ -1,7 +1,6 @@
 ---
 name: file-todos
-description: This skill should be used when managing the file-based todo tracking system in the todos/ directory. It provides workflows for creating todos, managing status and dependencies, conducting triage, and integrating with slash commands and code review processes.
-model: sonnet
+description: Use when managing the file-based todo system in the todos/ directory: creating todos, updating status or dependencies, triaging, or linking todos from code review.
 disable-model-invocation: true
 ---
 

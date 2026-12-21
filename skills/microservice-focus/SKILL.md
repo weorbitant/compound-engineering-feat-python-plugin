@@ -1,6 +1,7 @@
 ---
 name: microservice-focus
-description: Use when a workflow command needs to detect multi-service monorepos, prompt for service scope, and propagate `<focus_context>` to sub-agents. Triggers when `--services` is passed, when focus context already exists in the conversation, or when multiple `pyproject.toml` files exist one level down or in a uv workspace.
+description: Use when a workflow command runs in a multi-service monorepo (microservice, uv workspace), when `--services` is passed, when focus context already exists in the conversation, or when multiple `pyproject.toml` files exist one level down.
+user-invocable: false
 ---
 
 # Microservice Focus

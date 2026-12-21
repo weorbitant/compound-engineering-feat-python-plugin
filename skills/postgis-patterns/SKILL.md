@@ -1,7 +1,7 @@
 ---
 name: postgis-patterns
-description: PostGIS spatial database patterns covering geometry types, spatial queries, indexing, GeoDjango, and GeoAlchemy2. Use when working on projects with django.contrib.gis or geoalchemy2 in their dependencies.
-model: haiku
+description: Use when working on PostGIS spatial data: geometry or geography columns, spatial queries and indexes, GeoDjango (django.contrib.gis), or GeoAlchemy2 in dependencies.
+user-invocable: false
 ---
 
 # PostGIS Patterns

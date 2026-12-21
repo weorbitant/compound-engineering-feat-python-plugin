@@ -1,7 +1,7 @@
 ---
 name: fastapi-patterns
-description: FastAPI core patterns for routes, dependency injection, async, auth, and OpenAPI. Use when working on projects with fastapi in their dependencies.
-model: haiku
+description: Use when working on FastAPI projects (fastapi in dependencies): routes, dependency injection, async handlers, auth, or OpenAPI.
+user-invocable: false
 ---
 
 # FastAPI Patterns

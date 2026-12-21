@@ -1,7 +1,7 @@
 ---
 name: sqlalchemy-patterns
-description: SQLAlchemy 2.x patterns (declarative models, sessions, async, repositories) with Alembic migration management, usable with or without FastAPI. Use when working on projects with sqlalchemy in their dependencies.
-model: haiku
+description: Use when working on SQLAlchemy 2.x code (declarative models, sessions, async, repositories) or Alembic migrations, with or without FastAPI.
+user-invocable: false
 ---
 
 # SQLAlchemy Patterns

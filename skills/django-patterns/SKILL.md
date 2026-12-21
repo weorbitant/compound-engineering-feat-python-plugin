@@ -1,7 +1,7 @@
 ---
 name: django-patterns
-description: Django core patterns for models, views, admin, signals, middleware, and Django Ninja APIs. Use when working on projects with django in their dependencies.
-model: haiku
+description: Use when working on Django projects (django in dependencies): models, views, admin, signals, middleware, or Django Ninja APIs.
+user-invocable: false
 ---
 
 # Django Patterns

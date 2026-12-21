@@ -1,7 +1,7 @@
 ---
 name: python-style
-description: Enforce Python code style conventions including PEP 8 overrides, modern syntax, and Pythonic patterns. Use when writing, reviewing, or refactoring Python code to ensure consistency with project standards.
-model: haiku
+description: Use when writing, reviewing, or refactoring Python code and style consistency matters (PEP 8 overrides, ruff, modern syntax, Pythonic idioms).
+user-invocable: false
 ---
 
 # Python Style Guide

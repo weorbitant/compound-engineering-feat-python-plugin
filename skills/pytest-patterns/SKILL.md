@@ -1,7 +1,7 @@
 ---
 name: pytest-patterns
-description: Pytest patterns for fixtures, parametrize, mocking, async testing, and factory_boy. Use when writing or reviewing Python tests, setting up test infrastructure, or debugging test failures.
-model: haiku
+description: Use when writing or reviewing pytest tests, setting up test infrastructure (fixtures, parametrize, mocking, async tests, factory_boy), or debugging test failures.
+user-invocable: false
 ---
 
 # Pytest Patterns

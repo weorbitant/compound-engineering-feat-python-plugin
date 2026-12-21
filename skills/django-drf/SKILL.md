@@ -1,7 +1,7 @@
 ---
 name: django-drf
-description: Django REST Framework patterns for serializers, viewsets, routers, permissions, and authentication. Use when building or reviewing projects with djangorestframework in dependencies.
-model: haiku
+description: Use when building or reviewing Django REST Framework code (serializers, viewsets, routers, permissions, authentication) in projects with djangorestframework in dependencies.
+user-invocable: false
 ---
 
 # Django REST Framework Patterns

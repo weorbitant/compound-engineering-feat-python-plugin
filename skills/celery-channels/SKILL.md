@@ -1,7 +1,7 @@
 ---
 name: celery-channels
-description: Implement background task queues with Celery (Django or FastAPI) and real-time WebSocket support with Django Channels (Django only). Use when a project includes celery in its dependencies, or when a Django project includes channels, or when implementing background processing, periodic tasks, WebSocket connections, or real-time features.
-model: haiku
+description: Use when a project has celery in its dependencies, a Django project has channels, or work involves Celery background tasks, periodic tasks, Django Channels WebSocket consumers, or real-time features.
+user-invocable: false
 ---
 
 # Celery and Channels Patterns
