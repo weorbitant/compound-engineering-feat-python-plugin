@@ -8,7 +8,7 @@ argument-hint: "[PR number, GitHub URL, branch name, or empty for current branch
 
 This command loads the Python reviewer roster from `py-micro-superpowers.local.md`, adds conditional migration agents, and dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer. It then merges every agent's findings into one prioritized list, written inline in the final report.
 
-**Arguments:** `--services svc-a,svc-b` scopes the review to those services and skips the service prompt (forwarded to `microservice-focus`). Findings are reported inline by default; `--todos` also writes them as todo files via `file-todos` (Step 8). `--no-todos` (the 4.4.0 flag) is accepted and ignored, because inline is now the default. `--non-interactive` turns on pipeline mode.
+**Arguments:** `--services svc-a,svc-b` scopes the review to those services and skips the service prompt (forwarded to `microservice-focus`). Findings are reported inline by default; `--todos` also writes them as todo files by following the `file-todos` skill file (Step 8). `--no-todos` (the 4.4.0 flag) is accepted and ignored, because inline is now the default. `--non-interactive` turns on pipeline mode.
 
 **Pipeline mode** is on only when `--non-interactive` is in `$ARGUMENTS` (`--services` alone does not turn it on). In pipeline mode, never call `AskUserQuestion`.
 
@@ -29,17 +29,11 @@ The baseline reviewer's prompt comes from the installed superpowers plugin (7.1.
    - GitHub URL → extract PR number, then as above.
    - File path ending in `.md` → document review (plan or spec); see the doc-target rule in Step 7.
    - Empty → current branch.
-2. If the target is a PR and the current branch differs, switch via `gh pr checkout <num>` or use the `superpowers:using-git-worktrees` skill for an isolated worktree.
+2. If the target is a PR and the current branch differs, switch via `gh pr checkout <num>` or use the `superpowers:using-git-worktrees` skill for an isolated worktree. In pipeline mode, use `gh pr checkout <num>` only (the worktree skill can ask for consent); if it fails, for example on a dirty working tree, stop and report the error.
 
 ## Step 2: Microservice Detection
 
-Auto-detect changed services from the diff:
-
-```bash
-git diff --name-only origin/<default-branch>...HEAD | cut -d'/' -f1 | sort -u
-```
-
-Cross-reference the top-level directories against discovered services (`Glob("*/pyproject.toml")`). The intersection is the list of changed services.
+`<default-branch>` comes from the "Default branch" rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md`. List the changed paths with `git diff --name-only origin/<default-branch>...HEAD` (PR: `origin/<baseRefName>`). Map each path to its nearest ancestor directory below the repo root that holds a `pyproject.toml` (paths with none map to no service). Keep the directories that are services under that file's "Discovering services" rules; they are the changed services.
 
 If multiple services are changed, invoke the `microservice-focus` skill (forwarding `--services` and `--non-interactive` from `$ARGUMENTS` when present) to build a `<focus_context>` block scoped to those services. Per-service agent roster loading happens in Step 3.
 
@@ -52,8 +46,8 @@ Read `py-micro-superpowers.local.md` in the project root (or the legacy config f
 For each changed service from Step 2's list, check `{service}/py-micro-superpowers.local.md` first (allows per-service agent rosters — e.g., Django agents for one, FastAPI for another). Fall back to root-level `py-micro-superpowers.local.md`.
 
 If no settings file exists:
-- **Interactive mode:** invoke the `setup` skill to create one. Read the new file and continue.
-- **Pipeline mode:** skip the setup skill and proceed without a Python reviewer roster (the always-on agent and the baseline reviewer in Step 7 still run).
+- **Interactive mode:** Read `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` and follow it to create one (the skill has `disable-model-invocation: true`, so do not invoke it with the Skill tool). Read the new file and continue.
+- **Pipeline mode:** skip setup and proceed without a Python reviewer roster (the always-on agent and the baseline reviewer in Step 7 still run).
 
 Clean the roster in memory; never edit the `local.md`:
 - Drop `python-lint` if present, printing `Skipping python-lint (no longer a review agent; see CHANGELOG 4.4.0)`.
@@ -124,6 +118,7 @@ These are living pipeline artifacts. Do not create todos for their removal.
    - One per roster agent from Step 3, the conditional agent from Step 5 (once), and the always-on `code-simplicity-reviewer` (once, even if already in the roster). Use the `subagent_type` resolved by the Step 3 rule: `py-micro-superpowers:<dir>:<agent>` for plugin agents (the always-on agent is `py-micro-superpowers:review:code-simplicity-reviewer`; the conditional agent is `py-micro-superpowers:review:migration-reviewer`), `<agent>` for project agents. Each prompt contains:
      - the review target and diff range (`git diff BASE_SHA...HEAD_SHA`);
      - the `<focus_context>` block from Step 2 (when built);
+     - the `<review_context>` block: the markdown body (everything after the YAML frontmatter) of each `py-micro-superpowers.local.md` Step 3 read, wrapped in `<review_context>...</review_context>`; omit it when the body is empty;
      - the protected-artifacts rule from Step 6;
      - the contract body, introduced by "Output: follow this contract exactly."
    - Unless skipped in item 3, one `general-purpose` baseline reviewer whose prompt is the upstream template with its placeholders filled:
@@ -133,7 +128,7 @@ These are living pipeline artifacts. Do not create todos for their removal.
 
      Append the `<focus_context>` block when built.
 
-**Doc targets** (a `.md` plan or spec): there is no diff range. Dispatch only `py-micro-superpowers:review:architecture-strategist` plus the stack reviewers from the roster (`django-*`, `fastapi-reviewer`, `postgresql-reviewer`, `postgis-reviewer`, resolved by the Step 3 rule) whose stack the doc names. Also dispatch each project-local agent (`.claude/agents/<name>.md`) from the roster whose stack the doc names, as `<name>`. Point each at the doc path instead of a diff. Skip `code-simplicity-reviewer` and the baseline reviewer.
+**Doc targets** (a `.md` plan or spec): there is no diff range. Dispatch only `py-micro-superpowers:review:architecture-strategist` plus the stack reviewers from the roster (`django-*`, `fastapi-reviewer`, `postgresql-reviewer`, `postgis-reviewer`, resolved by the Step 3 rule) whose stack the doc names. Also dispatch each project-local agent (`.claude/agents/<name>.md`) from the roster whose stack the doc names, as `<name>`. Point each at the doc path instead of a diff, and pass the `<review_context>` block. Skip `code-simplicity-reviewer` and the baseline reviewer.
 
 ## Step 8: Merge & Report
 
@@ -146,7 +141,7 @@ These are living pipeline artifacts. Do not create todos for their removal.
 
 By default, write findings inline in the final report as a categorized list (P1/P2/P3), without writing files.
 
-With `--todos`, also use the `file-todos` skill to create one todo file per merged finding under `todos/`, using the standard naming `{issue_id}-pending-{priority}-{description}.md`. Never write todo files in pipeline mode unless `--todos` is present.
+With `--todos`, also Read `${CLAUDE_PLUGIN_ROOT}/skills/file-todos/SKILL.md` and follow it (the skill has `disable-model-invocation: true`, so do not invoke it with the Skill tool) to create one todo file per merged finding under `todos/`, using the standard naming `{issue_id}-pending-{priority}-{description}.md`. Never write todo files in pipeline mode unless `--todos` is present.
 
 ## Output
 

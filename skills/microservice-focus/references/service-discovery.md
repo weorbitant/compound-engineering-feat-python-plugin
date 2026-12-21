@@ -53,6 +53,10 @@ No match up to the repo root → no runner, bare `<tool>` (install: `pip install
 
 Walking up matters for uv workspaces: the whole workspace shares a single lockfile at the workspace root, so a member directory has no `uv.lock` of its own.
 
+## Default branch
+
+Commands that need the repo's default branch (`<default-branch>`) use `git symbolic-ref --short refs/remotes/origin/HEAD` with the leading `origin/` removed. If `refs/remotes/origin/HEAD` is missing, run `git remote set-head origin --auto` and retry; if that fails, take the branch from the `ref: refs/heads/<branch>\tHEAD` line of `git ls-remote --symref origin HEAD`. Stop and report only if both fail. Never assume `main`.
+
 ## Detecting `lib-*` shared libraries
 
 Any service whose name starts with `lib-` is treated as a library candidate. If multiple focused services depend on `lib-common` (or similar), surface that as a "both depend on lib-common" line in `dependencies:`.

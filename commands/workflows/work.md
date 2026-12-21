@@ -30,7 +30,7 @@ Read `py-micro-superpowers.local.md` (or the legacy config file listed in `${CLA
 
 ## Step 2: Microservice Focus + Execution Order
 
-**Ship-only check (first):** if the input plan is a root plan (its frontmatter has `services:`) and every listed `{service}/docs/superpowers/plans/<same filename>` has `status: completed`, there is nothing left to execute. Skip the rest of Step 2 and Step 3 (ship-only run) and go to Step 4. On this path the focused services are the root plan's `services:` keys: build the `<focus_context>` block from them and their `depends_on`, and use it for Step 4. No worktree is created this run, so in pipeline mode the base branch for Step 5 is the repo's default branch: `git symbolic-ref --short refs/remotes/origin/HEAD` with the leading `origin/` removed. If `refs/remotes/origin/HEAD` is missing, run `git remote set-head origin --auto` and retry; if that fails, take the branch from the `ref: refs/heads/<branch>\tHEAD` line of `git ls-remote --symref origin HEAD`. Stop and report only if both fail.
+**Ship-only check (first):** if the input plan is a root plan (its frontmatter has `services:`) and every listed `{service}/docs/superpowers/plans/<same filename>` has `status: completed`, there is nothing left to execute. Skip the rest of Step 2 and Step 3 (ship-only run) and go to Step 4. On this path the focused services are the root plan's `services:` keys: build the `<focus_context>` block from them and their `depends_on`, and use it for Step 4. No worktree is created this run, so in pipeline mode the base branch for Step 5 is the repo's default branch, from the "Default branch" rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md`.
 
 Invoke the `microservice-focus` skill. It will:
 
@@ -110,7 +110,9 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
         `uv.lock` exists, `poetry run` if `poetry.lock` exists or `pyproject.toml` has
         `[tool.poetry]`, nothing otherwise).
         → If tests fail: read failures, fix the code, re-run from (a). Do NOT proceed.
-     b. Run linting via the `py-micro-superpowers:workflow:python-lint` agent (ruff + mypy).
+     b. Run linting via the `py-micro-superpowers:workflow:python-lint` agent (ruff + mypy),
+        once per focused service (single-service: once, at the repo root). Its prompt
+        names the service path `{path}` and carries the `<focus_context>` block when built.
         → If linting fails: fix issues, re-run from (a) — lint fixes can break tests.
      c. Run pre-commit hooks on all staged files (`pre-commit run --all-files` or
         `git stash && git stash pop` to trigger the install).
@@ -119,7 +121,7 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
 
    Do not skip this cycle. Every fix can introduce new failures — always re-run from the top.
 
-2. **Optional Reviewer Agents** — for risky or large changes, read `review_agents` from `py-micro-superpowers.local.md`. If present, clean and resolve the roster with the same rules as `/workflows:review` Step 3 (skip `python-lint` with a note, map 4.x names through the agent rows of `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` and deduplicate, resolve plugin agents to `py-micro-superpowers:<dir>:<name>` from `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` and project `.claude/agents/<name>.md` agents to `<name>`, warn on and drop unknown names), then dispatch each with the Agent tool using that `subagent_type`, in parallel in one message, with the `<focus_context>` block when built. Present findings; address critical ones before proceeding.
+2. **Optional Reviewer Agents** — for risky or large changes, read `review_agents` from `py-micro-superpowers.local.md`. If present, clean and resolve the roster with the same rules as `/workflows:review` Step 3 (skip `python-lint` with a note, map 4.x names through the agent rows of `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` and deduplicate, resolve plugin agents to `py-micro-superpowers:<dir>:<name>` from `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` and project `.claude/agents/<name>.md` agents to `<name>`, warn on and drop unknown names), then dispatch each with the Agent tool using that `subagent_type`, in parallel in one message, with the `<focus_context>` block when built and the `<review_context>` block built as in `/workflows:review` Step 7 (the config file's markdown body). Present findings; address critical ones before proceeding.
 
 3. **Final Validation Checklist** — all must be true:
    - [ ] Every executor final message reports all tasks complete and no open Critical/Important findings (only when Step 3 ran executors; on the ship-only path no executor ran, so this item does not apply)
