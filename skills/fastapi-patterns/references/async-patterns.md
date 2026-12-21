@@ -419,6 +419,25 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 ```
 
+Share the dependency as an `Annotated` type alias so each route gets one session per
+request without repeating `Depends(...)`:
+
+```python
+from typing import Annotated
+
+from fastapi import Depends
+
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+
+@router.get("/users/{user_id}")
+async def get_user(user_id: int, db: DbSession) -> UserResponse:
+    ...
+```
+
+For models, queries, repositories and migrations, see the
+[sqlalchemy-patterns](../../sqlalchemy-patterns/SKILL.md) skill.
+
 ### Redis with redis-py (redis.asyncio)
 
 ```python

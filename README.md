@@ -99,7 +99,7 @@ Each workflow command:
 |---------|-------------|
 | `/deepen-plan` | Enrich a plan with parallel research agents for each section |
 | `/reproduce-bug` | Reproduce a bug as a failing pytest test |
-| `/resolve_todo_parallel` | Resolve todos from plan files in parallel |
+| `/resolve-todos` | Resolve todos from plan files in parallel |
 | `/triage` | Triage and prioritize issues |
 | `/report-bug` | Report a plugin bug |
 
@@ -160,11 +160,11 @@ Skills provide domain knowledge that agents and workflows load on demand — ref
 ### Django
 - **`django-patterns`** — Models, views, admin, signals, middleware, Django Ninja
 - **`django-drf`** — DRF serializers, viewsets, permissions, authentication
-- **`django-async`** — Celery task patterns, Django Channels
+- **`celery-channels`** — Celery task patterns (Django or FastAPI), Django Channels (Django only)
 
 ### FastAPI
 - **`fastapi-patterns`** — Routes, dependency injection, async patterns, auth
-- **`fastapi-sqlalchemy`** — SQLAlchemy 2.0 async, Alembic migrations
+- **`sqlalchemy-patterns`** — SQLAlchemy 2.x (with or without FastAPI), Alembic migrations
 
 ### Testing
 - **`pytest-patterns`** — Fixtures, parametrize, mocking, async testing

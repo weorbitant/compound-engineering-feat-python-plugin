@@ -70,9 +70,9 @@ Base Python reviewers + `code-simplicity-reviewer`.
 |----------|-------|
 | Django | `django-patterns` |
 | DRF | `django-drf` |
-| Celery | `django-async` |
+| Celery | `celery-channels` |
 | FastAPI | `fastapi-patterns` |
-| SQLAlchemy | `fastapi-sqlalchemy` |
+| SQLAlchemy | `sqlalchemy-patterns` |
 | PostgreSQL | `postgresql-patterns` |
 | PostGIS | `postgis-patterns` |
 

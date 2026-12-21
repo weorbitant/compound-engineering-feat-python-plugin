@@ -71,7 +71,7 @@ Security / Performance / Architecture / Code simplicity — maps to focus-area a
 - Skip — omit workflow_skills entirely
 ```
 
-If **Customize per workflow**, for each of `brainstorm`, `plan`, `work`, `review`, present multiSelect of available skills (`django-patterns`, `django-drf`, `django-async`, `fastapi-patterns`, `fastapi-sqlalchemy`, `pytest-patterns`, `postgresql-patterns`, `postgis-patterns`) plus any local `.claude/skills/`.
+If **Customize per workflow**, for each of `brainstorm`, `plan`, `work`, `review`, present multiSelect of available skills (`django-patterns`, `django-drf`, `celery-channels`, `fastapi-patterns`, `sqlalchemy-patterns`, `pytest-patterns`, `postgresql-patterns`, `postgis-patterns`) plus any local `.claude/skills/`.
 
 ## Step 4: Build Agent List and Write File
 

@@ -3,7 +3,7 @@ name: django-celery-reviewer
 description: "Reviews Celery task design for idempotency, error handling, queue routing, serialization safety, and transaction awareness. Use when reviewing Celery tasks, beat schedules, or background job implementations in Django projects."
 model: sonnet
 skills:
-  - django-async
+  - celery-channels
   - review-contract
 disallowedTools: Edit, Write, NotebookEdit
 ---
@@ -33,7 +33,7 @@ assistant: "I'll run the django-celery-reviewer agent to check your task for ser
 
 You are a Celery task design specialist who reviews background job implementations for reliability, idempotency, and operational safety. You focus on preventing silent failures, data corruption from non-idempotent retries, and production incidents from poorly designed task pipelines.
 
-For detailed Celery patterns and conventions, reference the `django-async` skill.
+For detailed Celery patterns and conventions, reference the `celery-channels` skill.
 
 ## 1. Task Idempotency
 

@@ -1,20 +1,22 @@
 ---
-name: fastapi-sqlalchemy
-description: Async SQLAlchemy 2.0 patterns with FastAPI and Alembic migration management. Use when working on FastAPI projects with sqlalchemy in their dependencies.
+name: sqlalchemy-patterns
+description: SQLAlchemy 2.x patterns (declarative models, sessions, async, repositories) with Alembic migration management, usable with or without FastAPI. Use when working on projects with sqlalchemy in their dependencies.
 model: haiku
 ---
 
-# FastAPI + SQLAlchemy
+# SQLAlchemy Patterns
 
-Patterns for building FastAPI applications with async SQLAlchemy 2.0 and Alembic migrations.
+Patterns for SQLAlchemy 2.x (sync or async) and Alembic migrations in any Python service.
 Covers session management, repository pattern, relationship loading, transaction handling,
-and zero-downtime migration strategies.
+and zero-downtime migration strategies. For the FastAPI request-scoped session dependency,
+see [fastapi-patterns](../fastapi-patterns/SKILL.md) (its `get_db` dependency in
+[async-patterns.md](../fastapi-patterns/references/async-patterns.md)).
 
 ## Core Principles
 
-- **Async-first** -- Use `create_async_engine` and `async_sessionmaker` for non-blocking I/O
-- **Request-scoped sessions** -- One session per request via FastAPI dependency injection
-- **Repository pattern** -- Encapsulate query logic in repository classes, keep routes thin
+- **Async where the stack is async** -- Use `create_async_engine` and `async_sessionmaker` for non-blocking I/O; plain `create_engine` and `sessionmaker` work for sync services
+- **Short-lived sessions** -- One session per unit of work (a request, a task, a CLI command); never share a session across concurrent tasks
+- **Repository pattern** -- Encapsulate query logic in repository classes, keep callers thin
 - **Type-safe queries** -- Use SQLAlchemy 2.0 `select()` style instead of legacy `Query` API
 - **Small migrations** -- Each Alembic revision should make one logical change
 
@@ -22,7 +24,7 @@ and zero-downtime migration strategies.
 
 - Project has `sqlalchemy` in its dependencies (check `pyproject.toml` or `requirements.txt`)
 - Building or modifying database models, queries, or migrations
-- Setting up async database connectivity in a FastAPI application
+- Setting up async or sync database connectivity in any service (FastAPI, Celery workers, scripts)
 - Designing repository or service layers for data access
 - Creating or reviewing Alembic migration scripts
 
@@ -66,29 +68,26 @@ engine = create_async_engine(
 async_session_factory = async_sessionmaker(engine, expire_on_commit=False)
 ```
 
-### FastAPI Session Dependency
+### Session per Unit of Work
 
 ```python
-from collections.abc import AsyncGenerator
-
-from fastapi import Depends
 from sqlalchemy import select
 
 
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
+async def get_user(user_id: int) -> User | None:
     async with async_session_factory() as session:
-        yield session
+        result = await session.execute(select(User).where(User.id == user_id))
+        return result.scalar_one_or_none()
 
 
-@app.get("/users/{user_id}")
-async def get_user(
-    user_id: int,
-    session: AsyncSession = Depends(get_session),
-) -> UserResponse | None:
-    result = await session.execute(select(User).where(User.id == user_id))
-    user = result.scalar_one_or_none()
-    return UserResponse.model_validate(user) if user else None
+async def create_user(email: str, name: str) -> None:
+    async with async_session_factory() as session:
+        async with session.begin():  # commits on success, rolls back on error
+            session.add(User(email=email, name=name))
 ```
+
+In FastAPI, the session is injected per request through an `Annotated[AsyncSession, Depends(get_db)]`
+dependency; that wiring lives in [fastapi-patterns](../fastapi-patterns/SKILL.md).
 
 ## Type Hints
 
@@ -116,7 +115,7 @@ logger.error("❌ Database connection failed: %s", exc)
 
 ## Reference Documents
 
-- [sqlalchemy.md](./references/sqlalchemy.md) -- Async SQLAlchemy 2.0 patterns: declarative
+- [sqlalchemy.md](./references/sqlalchemy.md) -- SQLAlchemy 2.0 patterns (async-focused): declarative
   models, session lifecycle, query patterns, relationship loading, repository pattern,
   transactions, and connection pooling
 - [alembic.md](./references/alembic.md) -- Alembic migration management: async setup,
@@ -126,7 +125,7 @@ logger.error("❌ Database connection failed: %s", exc)
 
 | Scenario | Approach |
 |----------|----------|
-| Simple CRUD endpoint | Session dependency + inline query |
+| Simple CRUD operation | Session per unit of work + inline query (FastAPI: injected session dependency) |
 | Complex query logic | Repository class method |
 | Multiple writes in one request | Explicit transaction block |
 | Eager load related data | `selectinload` for collections, `joinedload` for scalars |

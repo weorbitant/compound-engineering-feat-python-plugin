@@ -1,21 +1,26 @@
 ---
-name: django-async
-description: Implement async task queues with Celery and real-time WebSocket support with Django Channels. Use when a Django project includes celery or channels in its dependencies, or when implementing background processing, periodic tasks, WebSocket connections, or real-time features.
+name: celery-channels
+description: Implement background task queues with Celery (Django or FastAPI) and real-time WebSocket support with Django Channels (Django only). Use when a project includes celery in its dependencies, or when a Django project includes channels, or when implementing background processing, periodic tasks, WebSocket connections, or real-time features.
 model: haiku
 ---
 
-# Django Async Patterns
+# Celery and Channels Patterns
 
-Patterns for background task processing with Celery and real-time communication with
-Django Channels in Django projects.
+Patterns for background task processing with Celery, in Django or FastAPI projects, and
+real-time communication with Django Channels, in Django projects only.
+
+| Part | Frameworks |
+|------|------------|
+| Celery (tasks, retries, canvas, beat) | Django, FastAPI, or plain Python |
+| Django Channels (WebSockets, consumers) | Django only |
 
 ## When to Use
 
-- Project has `celery` in dependencies: background tasks, periodic scheduling, task chains
-- Project has `channels` in dependencies: WebSockets, real-time updates, async consumers
+- Project has `celery` in dependencies (Django or FastAPI): background tasks, periodic scheduling, task chains
+- Django project has `channels` in dependencies: WebSockets, real-time updates, async consumers
 - Need to offload long-running operations from request/response cycle
-- Need real-time push notifications or live data streams
 - Need periodic/scheduled task execution (cron-like)
+- Need real-time push notifications or live data streams (Django Channels; for FastAPI use its native WebSocket support, see [fastapi-patterns](../fastapi-patterns/SKILL.md))
 
 ## Overview
 
@@ -28,7 +33,7 @@ Distributed task queue for executing work outside the request/response cycle. Co
 - **Result backend** (Redis/database) stores task results
 - **Beat** scheduler triggers periodic tasks on a crontab or interval
 
-### Django Channels
+### Django Channels (Django only)
 
 Extends Django beyond HTTP to handle WebSockets, chat protocols, and other async protocols:
 
@@ -39,7 +44,7 @@ Extends Django beyond HTTP to handle WebSockets, chat protocols, and other async
 
 ## Quick Start
 
-### Celery Quick Start
+### Celery Quick Start (Django)
 
 ```python
 # proj/celery.py
@@ -77,7 +82,50 @@ def send_welcome_email(user_id: int) -> str:
     return f"Email sent to {user.email}"
 ```
 
-### Channels Quick Start
+### Celery Quick Start (FastAPI or plain Python)
+
+Without Django, create the app with explicit broker and backend URLs and list the task
+modules in `include` so the worker imports them:
+
+```python
+# proj/celery_app.py
+from celery import Celery
+
+app = Celery(
+    "proj",
+    broker="redis://localhost:6379/0",
+    backend="redis://localhost:6379/0",
+    include=["proj.tasks"],
+)
+```
+
+```python
+# proj/tasks.py
+from celery import shared_task
+
+@shared_task
+def send_welcome_email(user_id: int) -> str:
+    ...
+```
+
+```python
+# FastAPI route: enqueue and return immediately
+from proj.tasks import send_welcome_email
+
+@app.post("/users/{user_id}/welcome", status_code=202)
+async def welcome(user_id: int) -> dict[str, str]:
+    result = send_welcome_email.delay(user_id)
+    return {"task_id": result.id}
+```
+
+```bash
+celery -A proj.celery_app worker -l INFO
+```
+
+Pass only JSON-serializable ids to tasks and load objects inside the task. Tasks run in
+the worker process, not in the FastAPI event loop, so they are plain sync functions.
+
+### Channels Quick Start (Django only)
 
 ```python
 # settings.py
@@ -115,9 +163,9 @@ application = ProtocolTypeRouter({
 
 ## Reference Documents
 
-- [celery.md](./references/celery.md) - Celery task patterns, retry strategies, canvas
+- [celery.md](./references/celery.md) - Celery task patterns (Django setup; the framework-neutral parts apply to FastAPI), retry strategies, canvas
   primitives, beat scheduling, monitoring, and testing
-- [channels.md](./references/channels.md) - Django Channels consumers, routing, channel
+- [channels.md](./references/channels.md) - Django-only: Django Channels consumers, routing, channel
   layers, authentication, group management, and testing
 
 ## Decision Guide
@@ -127,12 +175,12 @@ application = ProtocolTypeRouter({
 | Offload slow work from HTTP request | Celery task |
 | Run something every hour/day | Celery Beat periodic task |
 | Chain multiple async steps | Celery canvas (chain/group/chord) |
-| Push live updates to browser | Channels WebSocket consumer |
+| Push live updates to browser (Django) | Channels WebSocket consumer |
 | Notify user when Celery task completes | Celery task + Channels group_send |
 | Chat or collaborative editing | Channels with group messaging |
 | File processing pipeline | Celery chain with retry |
 
-## Common Integration: Celery + Channels
+## Common Integration: Celery + Channels (Django only)
 
 Send real-time updates to the browser when a background task completes:
 

@@ -60,8 +60,8 @@ Before going online, check if curated knowledge already exists in skills:
 
 2. **Identify Relevant Skills**:
    Match the research topic to available skills. Common mappings:
-   - Django → `django-patterns`, `django-drf`, `django-async`
-   - FastAPI → `fastapi-patterns`, `fastapi-sqlalchemy`
+   - Django → `django-patterns`, `django-drf`, `celery-channels`
+   - FastAPI → `fastapi-patterns`, `sqlalchemy-patterns`
    - PostgreSQL/PostGIS → `postgresql-patterns`, `postgis-patterns`
    - Testing → `pytest-patterns`
    - Typing/Pydantic → `python-typing`
