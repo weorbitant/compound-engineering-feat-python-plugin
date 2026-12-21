@@ -110,10 +110,11 @@ All commands and skills MUST include this block when spawning sub-agents to prev
 
 ### Pipeline Mode
 
-All workflow commands accept `--services` argument for automated invocation:
+All workflow commands accept `--services` and `--non-interactive` arguments for automated invocation. Pipeline mode is on when either is present:
 - `/workflows:brainstorm --services service-a,service-b "feature description"`
 - When services are provided as arguments, skip the focus gate entirely
-- When invoked from an automated workflow, skip all AskUserQuestion calls
+- `--non-interactive` without `--services` uses every discovered service, with no prompts
+- In pipeline mode, never call AskUserQuestion
 
 ### Doc Output in Multi-Service Mode
 

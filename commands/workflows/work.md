@@ -1,7 +1,7 @@
 ---
 name: workflows:work
 description: Execute a plan via superpowers, gated by a Python-specific quality bar (pytest + ruff + mypy + pre-commit), with multi-service execution ordering preserved
-argument-hint: "[plan file path] [--method subagent|native] [--services svc-a,svc-b] [--no-ship]"
+argument-hint: "[plan file path] [--method subagent|native] [--services svc-a,svc-b] [--no-ship] [--non-interactive]"
 ---
 
 # Work (Python)

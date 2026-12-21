@@ -1,7 +1,7 @@
 ---
 name: workflows:review
 description: Multi-agent Python code review, delegating review orchestration to superpowers and supplying Python-specific reviewer agents from project config
-argument-hint: "[PR number, GitHub URL, branch name, or empty for current branch]"
+argument-hint: "[PR number, GitHub URL, branch name, or empty for current branch] [--non-interactive]"
 ---
 
 # Review (Python)

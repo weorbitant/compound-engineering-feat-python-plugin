@@ -1,7 +1,7 @@
 ---
 name: workflows:plan
 description: Transform a spec into a Python-flavored implementation plan, delegating plan-writing to superpowers
-argument-hint: "[spec path, feature description, or bug report] [--services svc-a,svc-b]"
+argument-hint: "[spec path, feature description, or bug report] [--services svc-a,svc-b] [--non-interactive]"
 ---
 
 # Plan (Python)

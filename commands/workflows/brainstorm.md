@@ -1,7 +1,7 @@
 ---
 name: workflows:brainstorm
 description: Explore requirements and approaches before planning, with Python/microservice context loaded for downstream sub-agents
-argument-hint: "[feature idea or problem to explore] [--services svc-a,svc-b]"
+argument-hint: "[feature idea or problem to explore] [--services svc-a,svc-b] [--non-interactive]"
 ---
 
 # Brainstorm (Python)
