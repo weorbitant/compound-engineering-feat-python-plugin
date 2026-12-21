@@ -20,9 +20,9 @@ If empty, outside pipeline mode, ask the user for a plan path (typically under `
 
 If the `superpowers:subagent-driven-development` or `superpowers:executing-plans` skill is not available, halt and instruct the user:
 
-> "This command requires the `superpowers` plugin. Install it with:
-> `/plugin marketplace add anthropics/claude-plugins-official`
-> `/plugin install superpowers@claude-plugins-official`"
+> "This command requires the `superpowers` plugin, 7.1.0 or later. Install it with:
+> `/plugin marketplace add obra/superpowers-marketplace`
+> `/plugin install superpowers@superpowers-marketplace`"
 
 ## Step 1: Load Project Workflow Skills
 

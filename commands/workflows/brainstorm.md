@@ -18,9 +18,9 @@ If the feature description above is empty: in pipeline mode (`--non-interactive`
 
 If the `superpowers:brainstorming` skill is not available, halt and instruct the user:
 
-> "This command requires the `superpowers` plugin. Install it with:
-> `/plugin marketplace add anthropics/claude-plugins-official`
-> `/plugin install superpowers@claude-plugins-official`"
+> "This command requires the `superpowers` plugin, 7.1.0 or later. Install it with:
+> `/plugin marketplace add obra/superpowers-marketplace`
+> `/plugin install superpowers@superpowers-marketplace`"
 
 ## Step 1: Load Project Workflow Skills
 
