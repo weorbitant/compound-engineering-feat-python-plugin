@@ -11,7 +11,7 @@ Use `async def` when the route performs I/O with an async-native library (asyncp
 aiohttp, httpx, aioredis, motor).
 
 `DbSession` is the `Annotated[AsyncSession, Depends(get_db)]` alias defined under
-[Connection Pooling](#asyncpg-with-sqlalchemy).
+[asyncpg with SQLAlchemy](#asyncpg-with-sqlalchemy).
 
 ```python
 @router.get("/users/{user_id}")
@@ -432,7 +432,10 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 ```
 
 Share the dependency as an `Annotated` type alias so each route gets one session per
-request without repeating `Depends(...)`:
+request without repeating `Depends(...)`. This is the one definition of `get_db` /
+`DbSession` that the other references use. It only closes the session: with the default
+`scope="request"` its exit code runs after the response is sent, so it must not commit (for
+a committing dependency, see `sqlalchemy-patterns`, "Commit-on-Success Dependency"):
 
 ```python
 from typing import Annotated

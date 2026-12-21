@@ -495,7 +495,7 @@ async def isolated_session(async_engine):
 
 ### SQLAlchemy Async Session with Transaction Rollback
 
-pytest-asyncio version. With AnyIO (FastAPI projects) use `@pytest.fixture` instead, and give
+The fixtures below are the pytest-asyncio version. With AnyIO (FastAPI projects) use `@pytest.fixture` instead, and give
 a session-scoped engine fixture a session-scoped `anyio_backend` fixture, because AnyIO's
 default `anyio_backend` is function-scoped. The engine, the per-test session and the tests
 must share one loop: the fixtures below pin `loop_scope="session"`, and tests need

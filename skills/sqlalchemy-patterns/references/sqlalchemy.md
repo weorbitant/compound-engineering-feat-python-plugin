@@ -760,6 +760,21 @@ session_factory = async_sessionmaker(engine, expire_on_commit=False)
 
 ### Request-Scoped Session
 
+Use the `get_db` dependency and its `DbSession` alias
+(`Annotated[AsyncSession, Depends(get_db)]`) defined in
+[async-patterns.md](../../fastapi-patterns/references/async-patterns.md#asyncpg-with-sqlalchemy);
+do not redefine them per module. FastAPI resolves the dependency once per request, so each
+request gets its own session. With the default `scope="request"`, the code after `yield`
+runs after the response is sent (FastAPI 0.118+), so that dependency must only close the
+session, never commit.
+
+### Commit-on-Success Dependency
+
+A dependency that commits must use `Depends(..., scope="function")` (FastAPI 0.121+):
+its exit code then runs before the response is sent, so a failed commit becomes an error
+response instead of a 2xx the client already received. On older FastAPI, commit explicitly
+in the route or service instead.
+
 ```python
 from collections.abc import AsyncGenerator
 from typing import Annotated
@@ -768,27 +783,13 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
+async def get_db_tx() -> AsyncGenerator[AsyncSession, None]:
     async with async_session_factory() as session:
-        yield session
-
-
-DbSession = Annotated[AsyncSession, Depends(get_db)]
-```
-
-FastAPI resolves the dependency once per request, so each request gets its own session,
-closed after the response. For routes that mostly write, the dependency can commit on
-success and roll back on error:
-
-```python
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    async with async_session_factory() as session:
-        try:
+        async with session.begin():  # commits on success, rolls back on error
             yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
+
+
+TxSession = Annotated[AsyncSession, Depends(get_db_tx, scope="function")]
 ```
 
 ### Engine Disposal in lifespan

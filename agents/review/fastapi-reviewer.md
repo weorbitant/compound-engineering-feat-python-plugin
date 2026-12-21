@@ -155,7 +155,7 @@ N+1 and indexes: owned by postgresql-reviewer.
 
 ### 15. Transaction Boundaries
 
-- Verify writes commit at an explicit boundary: `session.commit()`, a `session.begin()` block, or a commit-on-success session dependency
+- Verify writes commit at an explicit boundary: `session.commit()`, a `session.begin()` block, or a commit-on-success dependency declared with `Depends(..., scope="function")` (FastAPI 0.121+); flag a yield dependency that commits without it (default `scope="request"` commits after the response is sent, so a failed commit still returns 2xx)
 - Check that multi-step writes are wrapped in a single transaction with rollback on failure
 - Ensure `session.rollback()` is called in exception handlers
 - Confirm read-only endpoints do not accidentally commit changes

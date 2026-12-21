@@ -162,23 +162,14 @@ async def app_info(settings: SettingsDep) -> dict:
 
 ### Database Session Dependency
 
+`get_db` and its `DbSession` alias (`Annotated[AsyncSession, Depends(get_db)]`) are defined
+once, in [async-patterns.md](./async-patterns.md#asyncpg-with-sqlalchemy); import the alias
+from `dependencies.py` rather than redefining it.
+
 ```python
-from collections.abc import AsyncGenerator
-from typing import Annotated
-
-from fastapi import Depends
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-async_session = async_sessionmaker(engine, expire_on_commit=False)
-
-
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    async with async_session() as session:
-        yield session
-
-
-DbSession = Annotated[AsyncSession, Depends(get_db)]
+from dependencies import DbSession
 
 
 @router.get("/items")
@@ -188,8 +179,8 @@ async def list_items(db: DbSession) -> list[ItemResponse]:
 ```
 
 Engine and session setup (pool sizing, `expire_on_commit`, transactions) lives in
-`sqlalchemy-patterns`; see [async-patterns.md](./async-patterns.md) for the async session
-dependency used across these references.
+`sqlalchemy-patterns`. A dependency that commits needs `Depends(..., scope="function")`;
+see its "Commit-on-Success Dependency" section.
 
 ### Sub-Dependencies
 
@@ -224,14 +215,22 @@ async def read_me(user: CurrentUser) -> UserResponse:
 
 ### Yield Dependencies (Cleanup Logic)
 
+Code after `yield` is cleanup. With the default `scope="request"` it runs after the response
+is sent; pass `Depends(..., scope="function")` (FastAPI 0.121+) when it must finish before
+the response, for example a commit. Shared clients (httpx, Redis) are not per-request yield
+dependencies: create them once in `lifespan` and inject them (see `HttpClient` in
+[async-patterns.md](./async-patterns.md#httpx-connection-pool)).
+
 ```python
 from collections.abc import AsyncGenerator
 
 
-async def get_http_client() -> AsyncGenerator[httpx.AsyncClient, None]:
-    async with httpx.AsyncClient(timeout=30) as client:
-        yield client
-    # cleanup runs after the route handler completes
+async def get_audit_span(request: Request) -> AsyncGenerator[AuditSpan, None]:
+    span = AuditSpan.start(request.url.path)
+    try:
+        yield span
+    finally:
+        span.finish()  # default scope: runs after the response is sent
 ```
 
 ### Class-Based Dependencies
