@@ -10,8 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Synced with superpowers 7.1.0, which is now required.
 - `/workflows:review` dispatches the Python reviewer roster itself, in parallel, plus superpowers' baseline reviewer; findings use the new `review-contract` format.
-- `/workflows:review` skips `python-lint` and `agent-native-reviewer` in `review_agents` with a note, and skips listed agents that don't exist as plugin agent files (including project-local `.claude/agents/`) with a warning.
-- Review and research agents are read-only (`disallowedTools: Edit, Write, NotebookEdit`) and honor `<focus_context>`.
+- `/workflows:review` skips `python-lint` and `agent-native-reviewer` in `review_agents` with a note, dispatches project-local agents from `.claude/agents/` listed in `review_agents`, and skips unknown names with a warning.
+- Review and research agents are read-only (`disallowedTools: Edit, Write, NotebookEdit`) and honor `<focus_context>`; design and workflow agents are unchanged.
+- In pipeline mode (`--services` or `--non-interactive`) the four workflow commands never ask questions, and `/workflows:work` pushes and opens the PR without asking.
 - `/workflows:work` runs one executor per per-service plan in wave order, in a single workspace via `using-git-worktrees`.
 - `/workflows:work` no longer has `Force parallel`, commits quality-gate changes, no longer takes a screenshot step, and hands shipping to `superpowers:finishing-a-development-branch` (deferred items and rulings go in the PR).
 - `/workflows:brainstorm` handles the five 7.1 size outcomes, runs a light gate after build outcomes, and commits the spec split by path.
