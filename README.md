@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-4.4.0-6366f1" alt="Version 4.4.0"></a>
-  <img src="https://img.shields.io/badge/agents-20-4b8bbe" alt="20 agents">
+  <img src="https://img.shields.io/badge/agents-19-4b8bbe" alt="19 agents">
   <img src="https://img.shields.io/badge/commands-9-4b8bbe" alt="9 commands">
   <img src="https://img.shields.io/badge/skills-16-4b8bbe" alt="16 skills">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
@@ -103,7 +103,7 @@ Each workflow command:
 | `/triage` | Triage and prioritize issues |
 | `/report-bug` | Report a plugin bug |
 
-## Agents (20)
+## Agents (19)
 
 Agents run as sub-processes during workflows, grouped by specialization. A 3-tier model strategy keeps cost proportional to stakes:
 
@@ -145,7 +145,6 @@ Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by 
 
 | Agent | Model | Focus |
 |-------|-------|-------|
-| `bug-reproduction-validator` | sonnet | Systematic bug reproduction |
 | `python-lint` | haiku | ruff + mypy linting and type-checking |
 | `pr-comment-resolver` | sonnet | PR comment resolution |
 | `spec-flow-analyzer` | opus | User flow gap analysis |

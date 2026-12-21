@@ -1,7 +1,7 @@
 {
   "name": "py-micro-superpowers",
   "version": "4.4.0",
-  "description": "Superpowers for Python microservices \u2014 Django, FastAPI, pytest, PostgreSQL review agents and skills built on the superpowers plugin. 20 agents, 9 commands, 16 skills, 1 MCP server.",
+  "description": "Superpowers for Python microservices \u2014 Django, FastAPI, pytest, PostgreSQL review agents and skills built on the superpowers plugin. 19 agents, 9 commands, 16 skills, 1 MCP server.",
   "hooks": {
     "SessionStart": [
       {

@@ -1,6 +1,6 @@
 ---
 name: reproduce-bug
-description: Reproduce and investigate a bug using logs and code inspection
+description: Reproduce a bug as a failing pytest test using logs and code inspection
 argument-hint: "[GitHub issue number]"
 disable-model-invocation: true
 ---
@@ -11,33 +11,51 @@ Look at github issue #$ARGUMENTS and read the issue description and comments.
 
 Before reproducing anything, invoke the `superpowers:systematic-debugging` skill and follow it.
 
-## Phase 1: Log Investigation
+Deliverable: a failing pytest test in the affected service's `tests/`, named `test_reproduces_<slug>`, plus the command that runs it. Stop once the test fails for the stated reason. Do not fix the bug.
 
-Run the following research agents in parallel (Agent tool) to investigate the bug:
+## Phase 1: Investigate
+
+Extract from the issue: steps to reproduce, expected vs actual behavior, environment, and any error messages or stack traces.
+
+Run the following research agents in parallel (Agent tool):
 
 1. Agent `py-micro-superpowers:research:repo-research-analyst` (issue_description)
 2. Agent `py-micro-superpowers:research:git-history-analyzer` (issue_description)
 
-Include the `<focus_context>` block (from the `microservice-focus` skill) in each spawned agent's prompt so the agents stay scoped to the relevant service(s).
+In multi-service mode, include the `<focus_context>` block (from the `microservice-focus` skill) in each spawned agent's prompt so the agents stay scoped to the relevant service(s).
 
-Think about the places it could go wrong looking at the codebase. Look for logging output we can look for.
+Think about where it could go wrong. Look for logging output that helps, and rerun the agents with what you learn until the cause is clear. Check existing tests and fixtures for the intended behavior.
 
-Run the agents again to find any logs that could help us reproduce the bug.
+## Phase 2: Write the failing test
 
-Keep running these agents until you have a good idea of what is going on.
+Pick the affected service and the existing test module closest to the failing code (`<service>/tests/...`). Add `test_reproduces_<slug>` there, using existing fixtures and factories. Assert the expected behavior from the issue, so the test fails while the bug exists.
 
-## Phase 2: Document Findings
+Detect the runner from the service's lockfile:
 
-**Reference Collection:**
+- `uv.lock` -> `uv run`
+- `poetry.lock` or `[tool.poetry]` in `pyproject.toml` -> `poetry run`
+- otherwise, bare
 
-- [ ] Document all research findings with specific file paths (e.g., `src/apps/payments/views.py:42`)
-- [ ] Document the exact reproduction steps
+Run it:
+
+```bash
+bash -c 'cd <service> && <runner> pytest <path>::<test> -x'
+```
+
+Run it twice to confirm it fails consistently and for the stated reason (not an import error, fixture error or typo). Then classify the issue:
+
+- **Confirmed**: the test fails for the reason in the issue
+- **Cannot reproduce**: the test passes or the steps do not apply; record what was tried
+- **Not a bug**: behavior matches the spec, tests or docs
+- **Environment or data issue**: depends on configuration or specific data states; state which
+
+Only a Confirmed bug yields a committed-ready failing test. For other classifications, remove the test and explain.
 
 ## Phase 3: Report Back
 
 Add a comment to the issue with:
 
-1. **Findings** - What you discovered about the cause
-2. **Reproduction Steps** - Exact steps to reproduce (verified)
-3. **Relevant Code** - File paths and line numbers
+1. **Classification** - Confirmed / Cannot reproduce / Not a bug / Environment or data issue
+2. **Findings** - What you discovered about the cause, with file paths and line numbers (e.g., `src/apps/payments/views.py:42`)
+3. **Failing Test** - File path, test name and the exact run command
 4. **Suggested Fix** - If you have one
