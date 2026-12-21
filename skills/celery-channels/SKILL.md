@@ -44,6 +44,57 @@ Extends Django beyond HTTP to handle WebSockets, chat protocols, and other async
 
 ## Quick Start
 
+Commands use `<runner>`: `uv run` if `uv.lock` exists, `poetry run` if `poetry.lock`
+exists or `pyproject.toml` has `[tool.poetry]`, nothing otherwise.
+
+### Celery Quick Start (FastAPI or plain Python)
+
+Without Django, create the app with explicit broker and backend URLs and list the task
+modules in `include` so the worker imports them. Name the Celery instance `celery_app`
+so it never collides with the FastAPI `app`:
+
+```python
+# proj/celery_app.py
+from celery import Celery
+
+celery_app = Celery(
+    "proj",
+    broker="redis://localhost:6379/0",
+    backend="redis://localhost:6379/0",
+    include=["proj.tasks"],
+)
+```
+
+```python
+# proj/tasks.py
+from celery import shared_task
+
+@shared_task
+def send_welcome_email(user_id: int) -> str:
+    ...
+```
+
+```python
+# proj/main.py: enqueue and return immediately
+from fastapi import FastAPI
+
+from proj.tasks import send_welcome_email
+
+app = FastAPI()
+
+@app.post("/users/{user_id}/welcome", status_code=202)
+async def welcome(user_id: int) -> dict[str, str]:
+    result = send_welcome_email.delay(user_id)
+    return {"task_id": result.id}
+```
+
+```bash
+<runner> celery -A proj.celery_app:celery_app worker -l INFO
+```
+
+Pass only JSON-serializable ids to tasks and load objects inside the task. Tasks run in
+the worker process, not in the FastAPI event loop, so they are plain sync functions.
+
 ### Celery Quick Start (Django)
 
 ```python
@@ -82,48 +133,18 @@ def send_welcome_email(user_id: int) -> str:
     return f"Email sent to {user.email}"
 ```
 
-### Celery Quick Start (FastAPI or plain Python)
-
-Without Django, create the app with explicit broker and backend URLs and list the task
-modules in `include` so the worker imports them:
+Enqueue from Django code only after the transaction commits, or the worker can run
+before the row exists:
 
 ```python
-# proj/celery_app.py
-from celery import Celery
+from functools import partial
+from django.db import transaction
 
-app = Celery(
-    "proj",
-    broker="redis://localhost:6379/0",
-    backend="redis://localhost:6379/0",
-    include=["proj.tasks"],
-)
+with transaction.atomic():
+    user = User.objects.create(email=email)
+    transaction.on_commit(partial(send_welcome_email.delay, user.pk))
+    # Celery 5.4+ shortcut, same effect: send_welcome_email.delay_on_commit(user.pk)
 ```
-
-```python
-# proj/tasks.py
-from celery import shared_task
-
-@shared_task
-def send_welcome_email(user_id: int) -> str:
-    ...
-```
-
-```python
-# FastAPI route: enqueue and return immediately
-from proj.tasks import send_welcome_email
-
-@app.post("/users/{user_id}/welcome", status_code=202)
-async def welcome(user_id: int) -> dict[str, str]:
-    result = send_welcome_email.delay(user_id)
-    return {"task_id": result.id}
-```
-
-```bash
-celery -A proj.celery_app worker -l INFO
-```
-
-Pass only JSON-serializable ids to tasks and load objects inside the task. Tasks run in
-the worker process, not in the FastAPI event loop, so they are plain sync functions.
 
 ### Channels Quick Start (Django only)
 
@@ -163,8 +184,9 @@ application = ProtocolTypeRouter({
 
 ## Reference Documents
 
-- [celery.md](./references/celery.md) - Celery task patterns (Django setup; the framework-neutral parts apply to FastAPI), retry strategies, canvas
-  primitives, beat scheduling, monitoring, and testing
+- [celery.md](./references/celery.md) - Celery app setup (plain Python/FastAPI and Django),
+  `on_commit` enqueueing, retry strategies, idempotency, canvas primitives, beat
+  scheduling, monitoring, and testing
 - [channels.md](./references/channels.md) - Django-only: Django Channels consumers, routing, channel
   layers, authentication, group management, and testing
 

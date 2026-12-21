@@ -600,15 +600,17 @@ def create_order(request, payload: OrderCreateIn):
 
 ### Async Endpoints
 
-Django Ninja supports async views when using Django 4.1+:
+Django Ninja supports async views. On Django 5.2/6.0 use the async ORM and shortcuts
+(`aget_object_or_404`, `aget`, `acount`, `async for`) instead of wrapping sync calls in
+`sync_to_async`:
 
 ```python
-from asgiref.sync import sync_to_async
+from django.shortcuts import aget_object_or_404
 
 
 @router.get("/{order_id}", response=OrderOut)
 async def get_order(request, order_id: int):
-    return await sync_to_async(get_object_or_404)(
+    return await aget_object_or_404(
         Order.objects.select_related("customer"),
         id=order_id,
         customer=request.user,
@@ -715,7 +717,8 @@ def test_order_api_integration(api_client, user):
 ### Running Tests
 
 ```bash
-ENVIRONMENT=test poetry run pytest tests/ -v
-ENVIRONMENT=test poetry run pytest tests/test_api.py -v -k "test_create_order"
+# <runner>: uv run (uv.lock) | poetry run (poetry.lock) | none
+ENVIRONMENT=test <runner> pytest tests/ -v
+ENVIRONMENT=test <runner> pytest tests/test_api.py -v -k "test_create_order"
 ```
 </testing>

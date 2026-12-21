@@ -15,7 +15,7 @@ If the prompt contains a `<focus_context>` block, review only the listed service
 Context: The user has implemented new Celery tasks for order processing.
 user: "I've added Celery tasks for processing orders and sending confirmation emails"
 assistant: "I'll use the django-celery-reviewer agent to review your task design for idempotency, retry strategy, and transaction safety."
-<commentary>New Celery tasks need review for idempotency guarantees, proper error handling with retries, and ensuring tasks are dispatched outside of database transactions.</commentary>
+<commentary>New Celery tasks need review for idempotency guarantees, proper error handling with retries, and ensuring tasks are enqueued only after the database transaction commits.</commentary>
 </example>
 <example>
 Context: The user has configured Celery Beat periodic tasks.
@@ -40,8 +40,9 @@ For detailed Celery patterns and conventions, reference the `celery-channels` sk
 Verify that every task can be safely retried or executed multiple times without side effects.
 
 - Tasks must produce the same result regardless of how many times they are executed
-- Use database-level guards: `get_or_create`, `update_or_create`, unique constraints
-- For side-effecting operations (emails, webhooks, payments), use idempotency keys or deduplication checks
+- Claim work with a conditional `UPDATE ... WHERE status = <expected>` and check the row count; use unique constraints, `get_or_create` or `update_or_create` for inserts
+- A read-then-write guard (`if obj.flag: return` ... `obj.save()`) is not idempotent: two concurrent runs both pass the check
+- For side-effecting operations (emails, webhooks, payments), also pass an idempotency key to the external service
 - Never rely on task execution count being exactly once -- assume at-least-once delivery
 
 - :red_circle: FAIL:
@@ -49,19 +50,24 @@ Verify that every task can be safely retried or executed multiple times without 
 @shared_task
 def send_welcome_email(user_id: int) -> None:
     user = User.objects.get(id=user_id)
-    send_email(user.email, "Welcome!")  # sends duplicate emails on retry
+    if not user.welcome_email_sent:  # two runs can both read False
+        send_email(user.email, "Welcome!")
+        user.welcome_email_sent = True
+        user.save()
 ```
 
 - :white_check_mark: PASS:
 ```python
 @shared_task
 def send_welcome_email(user_id: int) -> None:
-    user = User.objects.get(id=user_id)
-    if user.welcome_email_sent:
+    # UPDATE ... WHERE welcome_email_sent = false: exactly one run gets 1
+    claimed = User.objects.filter(id=user_id, welcome_email_sent=False).update(welcome_email_sent=True)
+    if claimed != 1:
         return
-    send_email(user.email, "Welcome!")
-    User.objects.filter(id=user_id).update(welcome_email_sent=True)
+    send_email(User.objects.get(id=user_id).email, "Welcome!")
 ```
+
+Claiming before the side effect makes it at-most-once. When a failed send must be retried, use status transitions (`pending` → `processing` → `done`) and release the claim on failure: `celery-channels` skill, celery reference, "Idempotency".
 
 ## 2. Error Handling and Retry Strategy
 
@@ -74,32 +80,8 @@ Check that tasks handle failures gracefully with appropriate retry configuration
 - Handle non-retryable errors explicitly (validation errors, missing data)
 - Log errors with context before retrying
 
-- :red_circle: FAIL:
-```python
-@shared_task
-def process_payment(order_id: int) -> None:
-    try:
-        charge(order_id)
-    except Exception:
-        raise  # no retry config, task dies permanently
-```
-
-- :white_check_mark: PASS:
-```python
-@shared_task(
-    autoretry_for=(PaymentGatewayError, ConnectionError),
-    max_retries=5,
-    retry_backoff=True,
-    retry_backoff_max=600,
-    retry_jitter=True,
-)
-def process_payment(order_id: int) -> None:
-    order = Order.objects.get(id=order_id)
-    if order.payment_status == PaymentStatus.COMPLETED:
-        logger.info("Payment already completed for order %s", order_id)
-        return
-    charge(order)
-```
+- :red_circle: FAIL: `except Exception: raise` with no retry config -- one transient error kills the task permanently
+- :white_check_mark: PASS: `@shared_task(autoretry_for=(PaymentGatewayError, ConnectionError), max_retries=5, retry_backoff=True, retry_backoff_max=600, retry_jitter=True)`
 
 ## 3. Task Granularity
 
@@ -146,24 +128,16 @@ Verify that task arguments are JSON-serializable and do not include ORM objects.
 - Re-fetch objects from the database inside the task to get fresh state
 - Use `CELERY_TASK_SERIALIZER = "json"` to enforce serialization safety
 
-- :red_circle: FAIL:
-```python
-user = User.objects.get(id=1)
-send_welcome_email.delay(user)  # passing ORM object -- will fail with JSON serializer
-```
-
-- :white_check_mark: PASS:
-```python
-send_welcome_email.delay(user_id=user.id)  # pass the ID, re-fetch inside task
-```
+- :red_circle: FAIL: `send_welcome_email.delay(user)` -- an ORM object fails with the JSON serializer
+- :white_check_mark: PASS: `send_welcome_email.delay(user_id=user.id)` -- pass the ID, re-fetch inside the task
 
 ## 7. Transaction Safety
 
-Ensure tasks are dispatched at the correct point relative to database transactions.
+Ensure tasks are enqueued only after the database transaction that created their data commits.
 
-- Dispatch tasks AFTER the transaction commits using `transaction.on_commit()`
-- Never dispatch a task inside a transaction that might roll back -- the task will run against non-existent data
-- For tasks that need to run regardless of commit, document the reason explicitly
+- Enqueue inside a transaction only through `transaction.on_commit(...)` (bind arguments with `functools.partial`), or Celery 5.4+'s `task.delay_on_commit(...)` (returns no task id)
+- A bare `.delay()` inside `atomic()`, `ATOMIC_REQUESTS`, a signal receiver or a DRF `perform_create()` can run before the commit, or for a row that is rolled back
+- For tasks that must run regardless of commit, document the reason explicitly
 
 - :red_circle: FAIL:
 ```python
@@ -176,7 +150,7 @@ with transaction.atomic():
 ```python
 with transaction.atomic():
     order = Order.objects.create(...)
-    transaction.on_commit(lambda: process_order.delay(order.id))
+    transaction.on_commit(partial(process_order.delay, order.id))
 ```
 
 ## 8. Beat Schedule
@@ -189,26 +163,8 @@ Review periodic task configuration for correctness and operational safety.
 - Prefer crontab schedules over intervals for time-of-day tasks
 - Document the purpose and expected runtime of each periodic task
 
-- :red_circle: FAIL:
-```python
-CELERY_BEAT_SCHEDULE = {
-    "generate-report": {
-        "task": "reports.tasks.generate_daily_report",
-        "schedule": timedelta(minutes=30),  # runs every 30 min, but takes 45 min
-    },
-}
-```
-
-- :white_check_mark: PASS:
-```python
-CELERY_BEAT_SCHEDULE = {
-    "generate-report": {
-        "task": "reports.tasks.generate_daily_report",
-        "schedule": crontab(hour=2, minute=0),  # daily at 2 AM
-        "options": {"expires": 3600},  # expire if not picked up within 1 hour
-    },
-}
-```
+- :red_circle: FAIL: `"schedule": timedelta(minutes=30)` for a report that takes 45 minutes, no lock, no `expires`
+- :white_check_mark: PASS: `"schedule": crontab(hour=2, minute=0)` with `"options": {"expires": 3600}` and a lock inside the task
 
 ## 9. Monitoring and Logging
 

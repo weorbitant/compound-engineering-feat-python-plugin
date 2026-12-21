@@ -26,32 +26,32 @@ for project structure and naming.
 Apply these patterns when working on any project that lists `django` in its dependencies.
 Detect this by checking `pyproject.toml`, `requirements.txt`, or `Pipfile` for Django.
 
+## Version Targets
+
+Target Django 5.2 LTS and 6.0. Write code that runs on both:
+
+- `CheckConstraint(condition=...)`: the `check=` keyword was deprecated in 5.1 and
+  removed in 6.0
+- Python 3.12+ for 6.0 (5.2 supports 3.10 to 3.14)
+- 6.0 changes `DEFAULT_AUTO_FIELD` to `BigAutoField`; set it explicitly so primary-key
+  types do not change between the two versions
+- Enqueue Celery tasks from inside a transaction with `transaction.on_commit(...)` (see
+  [celery.md](../celery-channels/references/celery.md))
+
 ## Running Locally
 
-Always run Django apps locally without Docker:
+Always run Django apps locally without Docker. `<runner>` is `uv run` if `uv.lock`
+exists, `poetry run` if `poetry.lock` exists or `pyproject.toml` has `[tool.poetry]`,
+and nothing otherwise; every command example in the references uses it:
 
 ```bash
-ENVIRONMENT=local poetry run python src/manage.py runserver 0.0.0.0:8000
+ENVIRONMENT=local <runner> python src/manage.py runserver 0.0.0.0:8000
 ```
 
-## Type Hints
+## Conventions
 
-Use `| None` instead of `Optional` for all type annotations:
-
-```python
-def get_user(user_id: int) -> User | None:
-    ...
-```
-
-## Logging
-
-Use emojis as prefixes in log messages:
-
-```python
-logger.info("✅ Order %s created successfully", order.id)
-logger.warning("⚠️ Payment retry #%d for order %s", attempt, order.id)
-logger.error("❌ Failed to process webhook: %s", exc)
-```
+Type hints, logging and formatting follow [python-style](../python-style/SKILL.md); line
+length comes from `[tool.ruff] line-length`.
 
 ## Reference Documents
 

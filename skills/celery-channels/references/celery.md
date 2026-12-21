@@ -2,7 +2,47 @@
 
 ## App Configuration
 
-### Standard Django Setup
+Commands below use `<runner>`: `uv run` if `uv.lock` exists, `poetry run` if
+`poetry.lock` exists or `pyproject.toml` has `[tool.poetry]`, nothing otherwise.
+
+### Plain Python or FastAPI
+
+Pass broker and backend to the constructor, list task modules in `include`, and set the
+rest with `conf.update` (lowercase setting names). Name the instance `celery_app` in
+FastAPI projects so it never shadows the FastAPI `app`:
+
+```python
+# proj/celery_app.py
+from celery import Celery
+
+celery_app = Celery(
+    "proj",
+    broker="redis://localhost:6379/0",
+    backend="redis://localhost:6379/0",
+    include=["proj.tasks"],
+)
+celery_app.conf.update(
+    accept_content=["json"],
+    task_serializer="json",
+    result_serializer="json",
+    timezone="UTC",
+    task_track_started=True,
+    task_time_limit=30 * 60,       # 30 minutes hard limit
+    task_soft_time_limit=25 * 60,  # 25 minutes soft limit
+    worker_prefetch_multiplier=1,  # fair task distribution
+    task_acks_late=True,           # ack after execution, not before
+    result_expires=3600,
+)
+```
+
+```bash
+<runner> celery -A proj.celery_app:celery_app worker -l INFO
+```
+
+### Django
+
+Load settings from Django with the `CELERY_` namespace and let `autodiscover_tasks()`
+import each installed app's `tasks.py`:
 
 ```python
 # proj/celery.py
@@ -28,7 +68,7 @@ from .celery import app as celery_app
 __all__ = ["celery_app"]
 ```
 
-### Settings
+The same settings as above, uppercase with the `CELERY_` prefix:
 
 ```python
 # settings.py
@@ -39,11 +79,32 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
 CELERY_TASK_TRACK_STARTED = True
-CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 minutes hard limit
-CELERY_TASK_SOFT_TIME_LIMIT = 25 * 60  # 25 minutes soft limit
-CELERY_WORKER_PREFETCH_MULTIPLIER = 1  # for fair task distribution
-CELERY_TASK_ACKS_LATE = True  # ack after execution, not before
+CELERY_TASK_TIME_LIMIT = 30 * 60
+CELERY_TASK_SOFT_TIME_LIMIT = 25 * 60
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_ACKS_LATE = True
+CELERY_RESULT_EXPIRES = 3600
 ```
+
+### Enqueue After Commit (Django)
+
+A task enqueued inside a transaction can start before the commit and miss the row, or
+run for a row that was rolled back. Register the enqueue with `transaction.on_commit`;
+the callback takes no arguments, so bind them with `functools.partial`:
+
+```python
+from functools import partial
+from django.db import transaction
+
+with transaction.atomic():
+    order = Order.objects.create(customer=customer, total=total)
+    transaction.on_commit(partial(process_order.delay, order.pk))
+```
+
+Celery 5.4+ adds `delay_on_commit()` on Django tasks, which wraps the same hook. It
+returns no task id (the message is only sent at commit); use `on_commit` + `delay()` when
+the caller needs the id. Outside an `atomic()` block in autocommit mode, `on_commit` runs
+the callback immediately.
 
 ## Task Definition
 
@@ -80,7 +141,8 @@ def import_data(self, file_path: str) -> dict:
 
 ### Base Task Classes
 
-Create reusable base classes for cross-cutting concerns:
+Create reusable base classes for cross-cutting concerns. In Django projects inherit from
+`celery.contrib.django.task.DjangoTask` instead of `Task` to keep `delay_on_commit()`:
 
 ```python
 from celery import Task
@@ -162,36 +224,45 @@ def process_payment(self, order_id: int) -> dict:
 
 ### Idempotency
 
-Design tasks to be safely re-executed. Use database constraints or idempotency keys:
+Delivery is at-least-once, so a task can run twice (retry, redelivery after a worker
+crash with `acks_late`). Claim the work with a conditional `UPDATE ... WHERE status =
+<expected>` and check the row count: the database lets exactly one execution win, where
+a read-then-write check (`.exists()`, then `.save()`) lets two concurrent runs both pass.
+
+The caller creates the `Payment` row (unique on subscription + period) and enqueues the
+task with `transaction.on_commit`:
 
 ```python
 @shared_task(bind=True, max_retries=3)
-def charge_subscription(self, subscription_id: int, period: str) -> dict:
-    # idempotency: check if already processed
-    if Payment.objects.filter(
-        subscription_id=subscription_id,
-        period=period,
-        status="completed",
-    ).exists():
-        return {"status": "already_processed"}
+def charge_payment(self, payment_id: int) -> dict:
+    # UPDATE payment SET status='processing' WHERE id=%s AND status='pending'
+    claimed = Payment.objects.filter(
+        id=payment_id, status=Payment.Status.PENDING,
+    ).update(status=Payment.Status.PROCESSING)
+    if claimed != 1:
+        return {"status": "skipped"}  # already processing, charged, or failed
 
-    payment = Payment.objects.create(
-        subscription_id=subscription_id,
-        period=period,
-        status="pending",
-        idempotency_key=f"{subscription_id}:{period}",
-    )
+    payment = Payment.objects.get(id=payment_id)
     try:
-        result = gateway.charge(payment)
-        payment.status = "completed"
-        payment.transaction_id = result.id
-        payment.save()
-        return {"status": "charged", "payment_id": payment.id}
+        result = gateway.charge(payment, idempotency_key=payment.idempotency_key)
     except GatewayError as exc:
-        payment.status = "failed"
-        payment.save()
+        # hand the claim back so the retry can take it again
+        Payment.objects.filter(
+            id=payment_id, status=Payment.Status.PROCESSING,
+        ).update(status=Payment.Status.PENDING)
         raise self.retry(exc=exc)
+
+    Payment.objects.filter(
+        id=payment_id, status=Payment.Status.PROCESSING,
+    ).update(status=Payment.Status.COMPLETED, transaction_id=result.id)
+    return {"status": "charged", "payment_id": payment_id}
 ```
+
+- Every transition is guarded by the status it expects, so a late duplicate never
+  overwrites a newer state.
+- Pass the gateway an idempotency key too: a crash between the charge and the final
+  `UPDATE` leaves the row in `processing`, and a sweeper that resets stale rows must not
+  charge twice.
 
 ## Beat Scheduling (Periodic Tasks)
 
@@ -257,10 +328,10 @@ PeriodicTask.objects.create(
 
 ```bash
 # separate process alongside worker
-celery -A proj beat --loglevel=info
+<runner> celery -A proj beat --loglevel=info
 
 # or embed beat in worker (development only)
-celery -A proj worker --beat --loglevel=info
+<runner> celery -A proj worker --beat --loglevel=info
 ```
 
 ## Result Backends
@@ -335,9 +406,9 @@ CELERY_TASK_DEFAULT_QUEUE = "default"
 
 ```bash
 # start workers for specific queues
-celery -A proj worker -Q high_priority --concurrency=4
-celery -A proj worker -Q bulk --concurrency=2
-celery -A proj worker -Q default,emails --concurrency=8
+<runner> celery -A proj worker -Q high_priority --concurrency=4
+<runner> celery -A proj worker -Q bulk --concurrency=2
+<runner> celery -A proj worker -Q default,emails --concurrency=8
 ```
 
 ### Per-Call Routing
@@ -482,8 +553,8 @@ def generate_report(report_id: int) -> dict:
 ### Flower (web-based monitoring)
 
 ```bash
-pip install flower
-celery -A proj flower --port=5555
+uv add flower      # uv.lock; poetry add flower for poetry.lock
+<runner> celery -A proj flower --port=5555
 ```
 
 Provides: active/completed/failed task counts, worker status, task details, rate limiting
@@ -521,7 +592,8 @@ INSTALLED_APPS = [
 
 ### Eager Mode (synchronous execution)
 
-Execute tasks synchronously in tests without a broker or worker:
+Execute tasks synchronously in tests without a broker or worker. Django (pytest-django's
+`settings` fixture):
 
 ```python
 # conftest.py
@@ -531,6 +603,14 @@ import pytest
 def celery_eager(settings):
     settings.CELERY_TASK_ALWAYS_EAGER = True
     settings.CELERY_TASK_EAGER_PROPAGATES = True
+```
+
+Plain Python or FastAPI: set the same options on the app.
+
+```python
+@pytest.fixture(autouse=True)
+def celery_eager():
+    celery_app.conf.update(task_always_eager=True, task_eager_propagates=True)
 ```
 
 ### Testing Task Logic Directly
@@ -557,11 +637,29 @@ def test_retry_on_connection_error(mocker):
         call_external_api("https://api.example.com", {"key": "val"})
 ```
 
+### Testing Enqueue After Commit (Django)
+
+pytest-django wraps each test in a transaction that never commits, so `on_commit`
+callbacks never fire on their own. Capture them, and run them with `execute=True`:
+
+```python
+def test_order_enqueues_processing(client, mocker, django_capture_on_commit_callbacks):
+    delay = mocker.patch("orders.tasks.process_order.delay")
+    with django_capture_on_commit_callbacks(execute=True) as callbacks:
+        client.post("/orders/", {"total": "10.00"})
+    assert len(callbacks) == 1
+    delay.assert_called_once()
+```
+
 ### Testing with Real Broker (integration tests)
+
+Enable Celery's pytest plugin with `pytest_plugins = ("celery.contrib.pytest",)` in the
+root `conftest.py` (or install the `celery[pytest]` extra), then override its
+session-scoped `celery_config` fixture:
 
 ```python
 # conftest.py
-@pytest.fixture
+@pytest.fixture(scope="session")
 def celery_config():
     return {
         "broker_url": "redis://localhost:6379/15",

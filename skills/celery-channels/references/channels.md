@@ -5,7 +5,8 @@
 ### Installation
 
 ```bash
-pip install channels channels-redis daphne
+uv add channels channels-redis daphne      # uv.lock
+poetry add channels channels-redis daphne  # poetry.lock or [tool.poetry]
 ```
 
 ### Configuration
@@ -517,6 +518,29 @@ class PresenceConsumer(JsonWebsocketConsumer):
 ```
 
 ## Testing
+
+### pytest-asyncio 1.x Setup
+
+pytest-asyncio 1.0 removed the loop fixture that older suites overrode to widen the loop
+scope; do not define one. Set the default loop scope for async fixtures (unset, it warns),
+and pick a wider loop per test or fixture with `loop_scope`:
+
+```toml
+# pyproject.toml
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+```
+
+```python
+import pytest
+import pytest_asyncio
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_shares_module_loop(): ...
+
+@pytest_asyncio.fixture(loop_scope="module")
+async def communicator(): ...
+```
 
 ### WebsocketCommunicator
 

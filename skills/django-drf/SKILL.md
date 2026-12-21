@@ -20,10 +20,14 @@ authentication, and permissions.
 
 ## Style Conventions
 
-- Use `| None` instead of `Optional` for type hints
-- Maximum line length: 100 characters
+- Type hints, logging and formatting follow [python-style](../python-style/SKILL.md); line
+  length comes from `[tool.ruff] line-length`
 - Prefer `select_related` / `prefetch_related` in viewset `get_queryset()`, not in serializers
 - Keep serializers thin -- move complex logic to model methods or services
+- Enqueue Celery tasks from `perform_create()` / `save()` with `transaction.on_commit(...)`
+  (see [celery.md](../celery-channels/references/celery.md))
+- Model code targets Django 5.2 LTS and 6.0 (see
+  [django-patterns](../django-patterns/SKILL.md#version-targets))
 
 ## Reference Files
 

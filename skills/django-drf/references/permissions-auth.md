@@ -64,7 +64,8 @@ Requires CSRF token for unsafe methods (POST, PUT, PATCH, DELETE).
 ### JWT Authentication (SimpleJWT)
 
 ```bash
-pip install djangorestframework-simplejwt
+uv add djangorestframework-simplejwt      # uv.lock
+poetry add djangorestframework-simplejwt  # poetry.lock or [tool.poetry]
 ```
 
 ```python
@@ -403,7 +404,8 @@ Request header: `X-API-Key: abc123...`
 ## OAuth2 Integration (django-oauth-toolkit)
 
 ```bash
-pip install django-oauth-toolkit
+uv add django-oauth-toolkit      # uv.lock
+poetry add django-oauth-toolkit  # poetry.lock or [tool.poetry]
 ```
 
 ```python
