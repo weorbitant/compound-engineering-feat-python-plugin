@@ -12,11 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/workflows:review` dispatches the Python reviewer roster itself, in parallel, plus superpowers' baseline reviewer; findings use the new `review-contract` format.
 - `/workflows:review` skips `python-lint` and `agent-native-reviewer` in `review_agents` with a note, dispatches project-local agents from `.claude/agents/` listed in `review_agents`, and skips unknown names with a warning.
 - Review and research agents are read-only (`disallowedTools: Edit, Write, NotebookEdit`) and honor `<focus_context>`; design and workflow agents are unchanged.
-- In pipeline mode (`--services` or `--non-interactive`) the four workflow commands never ask questions, and `/workflows:work` pushes and opens the PR without asking.
+- With `--non-interactive` (pipeline mode) the four workflow commands never ask questions: brainstorm takes the description as the full intent and records its own calls in the spec, and `/workflows:work` pushes and opens the PR without asking. `--services` alone still only skips the service prompt.
 - `/workflows:work` runs one executor per per-service plan in wave order, in a single workspace via `using-git-worktrees`.
 - `/workflows:work` no longer has `Force parallel`, commits quality-gate changes, no longer takes a screenshot step, and hands shipping to `superpowers:finishing-a-development-branch` (deferred items and rulings go in the PR).
 - `/workflows:brainstorm` handles the five 7.1 size outcomes, runs a light gate after build outcomes, and commits the spec split by path.
-- `/workflows:plan` per-service plan headers carry Goal/Architecture and the service's whole-suite test command.
+- `/workflows:plan` per-service plan headers carry Goal/Architecture and the service's whole-suite test command, and the plan file(s) are committed by path so `/workflows:work`'s worktree has them.
+- `/workflows:work` stops and reports if the plan is missing from the worktree, falls back to `<runner> pytest` at the repo root when the plan header has no test command, no longer passes `<focus_context>` to superpowers' executors, and resolves its optional reviewer roster like `/workflows:review`.
+- `/workflows:review` documents `--services` and `--no-todos` in its argument hint.
 - Without `--services`, `--non-interactive` focuses every discovered service.
 - `microservice-focus` handles uv workspaces and has one context rule.
 - Repository URLs point to weorbitant/py-micro-superpowers.

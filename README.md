@@ -58,7 +58,7 @@ To install from a local clone, use `/plugin marketplace add /path/to/checkout` i
 
 ### Optional Dependencies
 
-Checked automatically on session start — you'll see warnings for anything missing:
+Not checked automatically (the session-start check covers only superpowers); install these if you use the listed features:
 
 | Tool | Used By | Install |
 |------|---------|---------|
@@ -98,7 +98,7 @@ Each workflow command:
 - Loads project-specific skills from the `py-micro-superpowers.local.md` configuration
 - Auto-detects multi-service monorepos and adjusts behavior accordingly
 - Propagates service context to all sub-agents to prevent focus loss
-- Accepts `--non-interactive` (all four commands): never asks questions; without `--services` it focuses every discovered service
+- Accepts `--non-interactive` (all four commands): never asks questions (brainstorm takes the description as the full intent and records its own calls in the spec); without `--services` it focuses every discovered service. `--services` alone only skips the service prompt
 
 ## Utility Commands
 
@@ -279,10 +279,10 @@ Focus Gate logic lives in the `microservice-focus` skill, invoked once by each w
 
 ### Pipeline Mode
 
-All workflow commands accept `--services` for automated invocation (skips all interactive prompts):
+All workflow commands accept `--services` (skips the service prompt only) and `--non-interactive` (skips every question) for automated invocation:
 
 ```bash
-/workflows:brainstorm --services order-service,payment-service "add cross-service event bus"
+/workflows:brainstorm --services order-service,payment-service --non-interactive "add cross-service event bus"
 ```
 
 ### Documentation Output
@@ -299,7 +299,7 @@ All workflow commands accept `--services` for automated invocation (skips all in
 1. **Load context** — project workflow skills + microservice focus gate (execution order for multi-service plans)
 2. **Delegate execution** — Subagent-driven (`superpowers:subagent-driven-development`: fresh implementer + reviewer per task) or Native (`superpowers:executing-plans`: this session implements, one whole-branch review). Pick with `--method`, or reuse the choice made at the end of `/workflows:plan`
 3. **Python quality gate (mandatory)** — full pytest suite + ruff + mypy + pre-commit hooks must all pass; loops until clean
-4. **Ship** — commit via the `commit` skill, push, open a PR that includes a Post-Deploy Monitoring & Validation plan
+4. **Finish** — commit the gate's fixes by path, then hand off to `superpowers:finishing-a-development-branch` (merge, push and open a PR, keep, or discard), passing the deferred items, rulings and a Post-Deploy Monitoring & Validation section for the PR body. With `--non-interactive` it pushes and opens the PR without asking
 
 Never ships with failing tests, never skips hooks.
 

@@ -1,14 +1,16 @@
 ---
 name: workflows:review
 description: Multi-agent Python code review that dispatches the project's Python reviewer roster in parallel plus superpowers' baseline reviewer, then merges findings into todos
-argument-hint: "[PR number, GitHub URL, branch name, or empty for current branch] [--non-interactive]"
+argument-hint: "[PR number, GitHub URL, branch name, or empty for current branch] [--services svc-a,svc-b] [--no-todos] [--non-interactive]"
 ---
 
 # Review (Python)
 
 This command loads the Python reviewer roster from `py-micro-superpowers.local.md`, adds conditional migration agents, and dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer. It then merges every agent's findings into one prioritized list.
 
-**Pipeline mode** is on when `--services` or `--non-interactive` is in `$ARGUMENTS`. In pipeline mode, never call `AskUserQuestion`.
+**Arguments:** `--services svc-a,svc-b` scopes the review to those services and skips the service prompt (forwarded to `microservice-focus`). `--no-todos` prints findings inline instead of writing todo files (Step 8). `--non-interactive` turns on pipeline mode.
+
+**Pipeline mode** is on only when `--non-interactive` is in `$ARGUMENTS` (`--services` alone does not turn it on). In pipeline mode, never call `AskUserQuestion`.
 
 ## Review Target
 
@@ -78,7 +80,7 @@ Some agents only run when the PR matches specific criteria:
 
 If matched, add to the agent roster:
 - `migration-reviewer` — migration safety, data-migration validation, schema-drift detection
-- `deployment-verification-agent` — Go/No-Go checklist with SQL verification queries
+- `deployment-verification-agent` — deployment-risk findings in the `review-contract` format (findings only in 4.4.0; the Go/No-Go checklist returns in 5.0.0)
 
 ## Step 6: Protected Artifacts
 
