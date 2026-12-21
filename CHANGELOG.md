@@ -5,6 +5,57 @@ All notable changes to py-micro-superpowers will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] - 2026-12-21
+
+### Removed
+- Frontend, media and browser components: skills `agent-browser`, `agent-native-architecture`, `frontend-design`, `gemini-imagegen`, `rclone`, `document-review`; agents `design-iterator`, `design-implementation-reviewer`, `agent-native-reviewer`.
+- `bug-reproduction-validator` agent (use `/reproduce-bug`).
+
+### Changed
+- `migration-reviewer` absorbs `data-integrity-guardian` and `deployment-verification-agent`, including the deploy Go/No-Go section and service order.
+- `/reproduce-bug` writes a failing pytest.
+- Renamed: `/resolve_todo_parallel` to `/resolve-todos`, skill `django-async` to `celery-channels`, skill `fastapi-sqlalchemy` to `sqlalchemy-patterns`.
+- Single-owner reviewers: N+1, indexes and style each have one reviewing agent instead of several.
+- `/workflows:review` reports findings inline by default; `--todos` opts in to todo files; `--no-todos` is accepted and ignored.
+- `/workflows:review` picks the baseline reviewer from `installed_plugins.json`.
+- Skill descriptions are "Use when" triggers; `model:` is removed from skills.
+- The 12 knowledge skills are hidden from the `/` menu (`user-invocable: false`).
+- Django 5.2/6.0 guidance: `CheckConstraint(condition=)`, Celery `on_commit` / `delay_on_commit`, pytest-asyncio 1.x.
+- FastAPI guidance: `Annotated` dependencies, lifespan and ASGI middleware, and a commit-on-success dependency with `scope="function"`.
+- Python guidance: PEP 695 type syntax first, one conventions source (`python-style`), uv commands throughout.
+- PostgreSQL guidance covers versions 15-18.
+- Security guidance: OWASP 2025 Python checks; `pip-audit` with `--require-hashes`.
+- CI pins claude-code, and the mod job now blocks.
+
+### Added
+- Legacy-name table (`skills/setup/references/legacy-names.md`): 4.x names in `review_agents` and `workflow_skills` still resolve, with a one-line note or warning.
+- `scripts/validate.sh` check 18 (skill conventions: "Use when" description, no `model:`) and check 19 (removed or renamed names appear only in CHANGELOG, `docs/` and the legacy table); check 16 now also catches flat agent refs and slash commands in code fences.
+
+### Fixed
+- The light gate skips a tool only when it cannot run, not when it fails.
+- Runner detection walks up to the nearest lockfile, so uv workspace members work.
+- In pipeline mode a plan is picked from `status: active`; `/workflows:plan` now writes `status: active` in single-service mode too.
+- A plan is marked completed only after finishing succeeds.
+- Default-branch detection no longer assumes `main`.
+- `--non-interactive` never asks a question.
+- Dependency check edge cases.
+
+### Upgrading from 4.x
+Old names in `py-micro-superpowers.local.md` keep working: they are mapped or skipped with a one-line note, and the file is never rewritten except by `/setup`.
+- Agent `data-integrity-guardian`: now `migration-reviewer`.
+- Agent `deployment-verification-agent`: now `migration-reviewer` (runs once if both are listed).
+- Agent `bug-reproduction-validator`: removed; use `/reproduce-bug`.
+- Agent `agent-native-reviewer`: removed.
+- Agent `design-iterator`: removed.
+- Agent `design-implementation-reviewer`: removed.
+- Skill `django-async`: now `celery-channels`.
+- Skill `fastapi-sqlalchemy`: now `sqlalchemy-patterns`.
+- Skills `agent-browser`, `agent-native-architecture`, `frontend-design`, `gemini-imagegen`, `rclone`, `document-review`: removed.
+- Command `resolve_todo_parallel`: now `/resolve-todos`.
+- Config file `compound-engineering.local.md`: now `py-micro-superpowers.local.md` (the old file is still read as a fallback).
+- Agents are dispatched as `py-micro-superpowers:<dir>:<name>`; roster entries stay bare names.
+- Run `/setup` to refresh the roster.
+
 ## [4.4.0] - 2026-12-21
 
 ### Changed

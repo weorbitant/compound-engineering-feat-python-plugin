@@ -7,7 +7,7 @@
 <p align="center"><strong>Superpowers for Python microservices.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-4.4.0-6366f1" alt="Version 4.4.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-5.0.0-6366f1" alt="Version 5.0.0"></a>
   <img src="https://img.shields.io/badge/agents-19-4b8bbe" alt="19 agents">
   <img src="https://img.shields.io/badge/commands-9-4b8bbe" alt="9 commands">
   <img src="https://img.shields.io/badge/skills-16-4b8bbe" alt="16 skills">
@@ -31,7 +31,7 @@ flowchart LR
     B["/workflows:brainstorm"] -->|spec| P["/workflows:plan"]
     P -->|plan| W["/workflows:work"]
     W -->|branch + commits| R["/workflows:review"]
-    R -->|todos| W
+    R -->|findings| W
     S[superpowers plugin<br/>process primitives] -.-> B & P & W & R
     K[Python skills +<br/>review agents] -.-> B & P & W & R
 ```
@@ -85,7 +85,7 @@ Commands use the `workflows:` prefix to avoid collisions with Claude Code built-
 | `/workflows:brainstorm` | Explore requirements before planning (delegates to `superpowers:brainstorming`) |
 | `/workflows:plan` | Generate implementation plans (delegates to `superpowers:writing-plans`) |
 | `/workflows:work` | Execute a plan with Python quality gates, one executor run per per-service plan in wave order in a single workspace, then hand shipping to `superpowers:finishing-a-development-branch` (`--method subagent` → `superpowers:subagent-driven-development`, `--method native` → `superpowers:executing-plans`; `--no-ship` stops after the quality gate, before the PR) |
-| `/workflows:review` | Dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer; findings use the `review-contract` format and are reported inline (`--todos` writes todo files) |
+| `/workflows:review` | Dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer; findings use the `review-contract` format and are reported inline (inline by default; `--todos` opts in to todo files) |
 
 Each workflow command:
 - Loads project-specific skills from the `py-micro-superpowers.local.md` configuration
@@ -114,6 +114,8 @@ Agents run as sub-processes during workflows, grouped by specialization. A 3-tie
 Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by the plugin's skills for deep reference. When a finding hinges on version-specific library behavior they aren't certain of, they verify it against live docs through the bundled context7 MCP server rather than asserting from memory.
 
 ### Review
+
+Plugin agents are dispatched as `py-micro-superpowers:<dir>:<name>` (for example `py-micro-superpowers:review:python-quality-reviewer`); roster entries in `review_agents` stay bare names.
 
 > `python-lint` runs in `/workflows:work`'s quality gate and is no longer part of `/workflows:review`. Review and research agents are read-only.
 
@@ -296,7 +298,7 @@ The example README walks through brainstorm → plan → work → review on a cr
 
 See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
 
-**Current version: 4.4.0** — superpowers 7.1.0 sync; /workflows:review runs the Python reviewers; see CHANGELOG.
+**Current version: 5.0.0** — Python-only cut, merged reviewers, refreshed guidance; see CHANGELOG.
 
 ## Contributing
 
