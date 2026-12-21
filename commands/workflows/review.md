@@ -1,12 +1,14 @@
 ---
 name: workflows:review
-description: Multi-agent Python code review, delegating review orchestration to superpowers and supplying Python-specific reviewer agents from project config
+description: Multi-agent Python code review that dispatches the project's Python reviewer roster in parallel plus superpowers' baseline reviewer, then merges findings into todos
 argument-hint: "[PR number, GitHub URL, branch name, or empty for current branch] [--non-interactive]"
 ---
 
 # Review (Python)
 
-This command is a thin wrapper around `superpowers:requesting-code-review`. It loads the Python reviewer agent roster from `py-micro-superpowers.local.md`, supplies them to the superpowers orchestration, and adds Python-specific conditional agents for migrations.
+This command loads the Python reviewer roster from `py-micro-superpowers.local.md`, adds conditional migration agents, and dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer. It then merges every agent's findings into one prioritized list.
+
+**Pipeline mode** is on when `--services` or `--non-interactive` is in `$ARGUMENTS`. In pipeline mode, never call `AskUserQuestion`.
 
 ## Review Target
 
@@ -16,7 +18,7 @@ If empty, default to the current branch's diff against the project default branc
 
 ## Prerequisites
 
-If the `superpowers:requesting-code-review` skill is not available, halt and instruct the user:
+The baseline reviewer's prompt comes from superpowers (7.1.0 or later). If the `superpowers:requesting-code-review` skill is not available, halt and instruct the user:
 
 > "This command requires the `superpowers` plugin. Install it with:
 > `/plugin marketplace add anthropics/claude-plugins-official`
@@ -27,7 +29,7 @@ If the `superpowers:requesting-code-review` skill is not available, halt and ins
 1. Determine the review target type:
    - Numeric → PR number; use `gh pr view --json` to fetch metadata.
    - GitHub URL → extract PR number, then as above.
-   - File path ending in `.md` → document review; pass through to superpowers as a doc target.
+   - File path ending in `.md` → document review (plan or spec); see the doc-target rule in Step 7.
    - Empty → current branch.
 2. If the target is a PR and the current branch differs, switch via `gh pr checkout <num>` or use the `superpowers:using-git-worktrees` skill for an isolated worktree.
 
@@ -52,8 +54,12 @@ Read `py-micro-superpowers.local.md` in the project root (if it doesn't exist bu
 For each changed service from Step 2's list, check `{service}/py-micro-superpowers.local.md` first (allows per-service agent rosters — e.g., Django agents for one, FastAPI for another). Fall back to root-level `py-micro-superpowers.local.md`.
 
 If no settings file exists:
-- **Interactive mode** (no `--services` argument): invoke the `setup` skill to create one. Read the new file and continue.
-- **Pipeline mode** (`--services` was passed): skip the setup skill and proceed without a Python reviewer roster (the always-on agents in Step 7 still run; superpowers' default review still happens).
+- **Interactive mode:** invoke the `setup` skill to create one. Read the new file and continue.
+- **Pipeline mode:** skip the setup skill and proceed without a Python reviewer roster (the always-on agent and the baseline reviewer in Step 7 still run).
+
+Clean the roster in memory; never edit the `local.md`:
+- Drop `python-lint` and `agent-native-reviewer` if present, printing one line each: `Skipping <name> (no longer a review agent; see CHANGELOG 4.4.0)`.
+- Drop any name with no matching `${CLAUDE_PLUGIN_ROOT}/agents/*/<name>.md`, printing a one-line warning.
 
 ## Step 4: Load Project Workflow Skills
 
@@ -87,30 +93,42 @@ When synthesizing findings, **discard any recommendations to delete or gitignore
 
 These are living pipeline artifacts. Do not create todos for their removal.
 
-## Step 7: Delegate to superpowers
+## Step 7: Dispatch reviewers
 
-Invoke the `superpowers:requesting-code-review` skill. Pass:
+1. **Diff range.** PR: `BASE_SHA=$(git merge-base origin/<baseRefName> HEAD)` after checkout, `HEAD_SHA=$(git rev-parse HEAD)`. Branch: `BASE_SHA=$(git merge-base origin/<default-branch> HEAD)`, `HEAD_SHA=$(git rev-parse HEAD)`. Review `BASE_SHA...HEAD_SHA`.
+2. **Contract.** Read `${CLAUDE_PLUGIN_ROOT}/skills/review-contract/SKILL.md` and keep its body (below the frontmatter).
+3. **Baseline template.** Load the `superpowers:requesting-code-review` skill only to learn its base directory (printed when it loads); do not follow its own dispatch steps. Read `code-reviewer.md` from that directory and take the prompt inside its code block.
+4. **Dispatch, in one message**, all of the following Agent calls in parallel:
+   - One per roster agent from Step 3, one per conditional agent from Step 5, and the always-on `code-simplicity-reviewer` (once, even if already in the roster). Use `subagent_type: "py-micro-superpowers:<agent>"`. Each prompt contains:
+     - the review target and diff range (`git diff BASE_SHA...HEAD_SHA`);
+     - the `<focus_context>` block from Step 2 (when built);
+     - the protected-artifacts rule from Step 6;
+     - the contract body, introduced by "Output: follow this contract exactly."
+   - One `general-purpose` baseline reviewer whose prompt is the upstream template with its placeholders filled:
+     - `[DESCRIPTION]`: PR title and body, or the branch name;
+     - `[PLAN_OR_REQUIREMENTS]`: the plan path if one was given, else `none`;
+     - `[BASE_SHA]`, `[HEAD_SHA]`: from item 1.
 
-- The review target (PR number, branch, or doc path).
-- The full agent roster from Step 3 (so superpowers spawns each in parallel).
-- The conditional migration agents from Step 5 (if applicable).
-- The `<focus_context>` block from Step 2 (multi-service mode).
-- The "protected artifacts" rule from Step 6 (so superpowers filters discardable findings).
-- Always-on agents to include alongside the roster:
-  - `agent-native-reviewer` — verifies new features are agent-accessible
-  - `code-simplicity-reviewer` — final pass for simplicity and minimalism
+     Append the `<focus_context>` block when built.
 
-## Step 8: Synthesis & Todos
+**Doc targets** (a `.md` plan or spec): there is no diff range. Dispatch only `architecture-strategist` plus the stack reviewers from the roster (`django-*`, `fastapi-reviewer`, `postgresql-reviewer`, `postgis-reviewer`) whose stack the doc names. Point each at the doc path instead of a diff. Skip `code-simplicity-reviewer` and the baseline reviewer.
 
-The superpowers skill handles parallel agent execution and findings collection. After it returns, **by default** use the `file-todos` skill to create one todo file per finding under `todos/`, using the standard naming `{issue_id}-pending-{priority}-{description}.md`.
+## Step 8: Merge & Todos
 
-**Declined to judge** — superpowers reviewers list behavior they declined to rule on. Do not file these as P1/P2/P3 todos. Present them to the user as a separate list and ask which ones to treat as findings; file todos only for those.
+1. **Collect** every agent's findings.
+2. **Map severity to priority.** Contract agents: Critical → P1, Important → P2, Minor → P3. Baseline reviewer: Critical → P1, Important → P2, anything else → P3.
+3. **Dedupe.** Findings with the same `path:line` and the same category, or obviously the same issue, merge into one. Keep the highest priority and list every reporting agent.
+4. **Drop** findings on protected artifacts (Step 6).
+5. **Declined to judge.** Gather every agent's "Declined to judge" entries (skip `- None`) into one list. Do not file these as P1/P2/P3 todos. Present them to the user as a separate list and ask which ones to treat as findings; file todos only for those. In pipeline mode, list them in the Output without asking and file none.
+6. **Out of scope** entries are context only; mention them in the Output if no in-scope agent covered them.
+
+Then, **by default**, use the `file-todos` skill to create one todo file per merged finding under `todos/`, using the standard naming `{issue_id}-pending-{priority}-{description}.md`.
 
 **Exception** — if the user invoked the command with `--no-todos`, or if the user explicitly requested an inline summary during the conversation, surface findings as a categorized list (P1/P2/P3) without writing files.
 
 ## Step 9: Browser Test Offer (Optional)
 
-After synthesis, offer browser testing via `AskUserQuestion`:
+Skip this step in pipeline mode. Otherwise, after merging, offer browser testing via `AskUserQuestion`:
 
 > "Want to run browser tests on the affected pages?"
 > 1. Yes — run `/test-browser`

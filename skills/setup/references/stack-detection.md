@@ -31,7 +31,7 @@
 ## Agent computation
 
 ### Base agents (always)
-`python-quality-reviewer, pytest-reviewer, python-lint`
+`python-quality-reviewer, pytest-reviewer`
 
 ### Framework additions
 - Django → `django-reviewer, migration-reviewer`
@@ -54,10 +54,10 @@
 ### Depth
 - **Fast:** stack + `code-simplicity-reviewer` only
 - **Thorough:** stack + all selected focus areas
-- **Comprehensive:** thorough + `git-history-analyzer, data-integrity-guardian, agent-native-reviewer`
+- **Comprehensive:** thorough + `git-history-analyzer, data-integrity-guardian`
 
 ### Auto-configure defaults
-Always include: `python-quality-reviewer, pytest-reviewer, python-lint, code-simplicity-reviewer, security-sentinel, performance-oracle`
+Always include: `python-quality-reviewer, pytest-reviewer, code-simplicity-reviewer, security-sentinel, performance-oracle`
 
 Plus framework/database additions from tables above.
 
