@@ -274,7 +274,7 @@ Services keep state in memory on purpose; do not flag the missing database.
 - **Markdown body.** Everything below the frontmatter is passed to reviewers as a `<review_context>` block, by `/workflows:review` and by `/workflows:work`'s optional reviewers. Use it for project rules reviewers should know.
 - **Per-service config.** In a monorepo, `/workflows:review` reads `{service}/py-micro-superpowers.local.md` for each changed service first and falls back to the root file, so services can have different rosters.
 - **PR reviews** read all of this from the PR's base branch.
-- **4.x configs.** Old agent and skill names still resolve, and a config file under its 4.x name is still read when `py-micro-superpowers.local.md` is missing. Both are listed in [legacy-names.md](skills/setup/references/legacy-names.md). Configs are never rewritten except by `/setup`, after asking.
+- **4.x configs.** Old agent and skill names still resolve; they are listed in [legacy-names.md](skills/setup/references/legacy-names.md). Configs are never rewritten except by `/setup`, after asking.
 
 ## Microservice Support
 

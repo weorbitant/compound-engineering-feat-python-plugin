@@ -12,7 +12,7 @@ Detection rules, agent computation, workflow skill mapping, and output template:
 
 ## Step 1: Check Existing Config
 
-Read `py-micro-superpowers.local.md` in project root (if only the legacy config file listed in [legacy-names.md](./references/legacy-names.md) exists, read that instead and migrate it: write the new filename on save and delete the legacy file after confirming with the user).
+Read `py-micro-superpowers.local.md` in project root.
 
 **Legacy names.** If the config lists any old name from the table in [legacy-names.md](./references/legacy-names.md) (in `review_agents` or `workflow_skills`), build the proposed rewrite: renamed names replaced by their new name (deduplicated), removed names deleted. Show it as a before/after of the affected keys. Never rewrite silently:
 - **Interactive:** AskUserQuestion (header "Legacy names", options: Apply rewrite (Recommended) / Keep as is — old names still resolve at run time). Write the file only on Apply.

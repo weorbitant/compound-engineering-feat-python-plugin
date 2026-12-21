@@ -26,7 +26,7 @@ If the `superpowers:subagent-driven-development` or `superpowers:executing-plans
 
 ## Step 1: Load Project Workflow Skills
 
-Read `py-micro-superpowers.local.md` (or the legacy config file listed in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md`). If `workflow_skills.work` is set, resolve each name through that file's "Applying this table" rules (renamed → new name with a note, removed or unknown → skipped with a warning) and load each remaining skill now (e.g., `django-patterns`, `pytest-patterns`).
+Read `py-micro-superpowers.local.md`. If `workflow_skills.work` is set, resolve each name through that file's "Applying this table" rules (renamed → new name with a note, removed or unknown → skipped with a warning) and load each remaining skill now (e.g., `django-patterns`, `pytest-patterns`).
 
 ## Step 2: Microservice Focus + Execution Order
 

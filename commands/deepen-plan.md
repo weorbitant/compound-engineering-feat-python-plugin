@@ -77,7 +77,7 @@ ls .claude/skills/ 2>/dev/null
 #    resolve each name against the three locations above, then "$CFG/skills/"
 ```
 
-Read the config by the "Config file" rule in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md`: `py-micro-superpowers.local.md`, or the legacy config file from that table when it does not exist. Before resolving the `workflow_skills.plan` names, apply the "Applying this table" rules in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` (renamed → new name with a note, removed or unknown → skipped with a warning).
+Read `py-micro-superpowers.local.md` in the project root. Before resolving the `workflow_skills.plan` names, apply the "Applying this table" rules in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` (renamed → new name with a note, removed or unknown → skipped with a warning).
 
 Do not crawl other installed plugins. Only the sources above are in scope.
 

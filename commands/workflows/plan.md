@@ -24,7 +24,7 @@ If the `superpowers:writing-plans` skill is not available, halt and instruct the
 
 ## Step 1: Load Project Workflow Skills
 
-Read `py-micro-superpowers.local.md` in the project root (or the legacy config file listed in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md`). If `workflow_skills.plan` is set, resolve each name through that file's "Applying this table" rules (renamed → new name with a note, removed or unknown → skipped with a warning) and load each remaining skill now. They inform the plan with Python/Django/domain-specific patterns.
+Read `py-micro-superpowers.local.md` in the project root. If `workflow_skills.plan` is set, resolve each name through that file's "Applying this table" rules (renamed → new name with a note, removed or unknown → skipped with a warning) and load each remaining skill now. They inform the plan with Python/Django/domain-specific patterns.
 
 ## Step 2: Microservice Focus
 

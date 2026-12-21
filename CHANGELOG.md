@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Frontend, media and browser components: skills `agent-browser`, `agent-native-architecture`, `frontend-design`, `gemini-imagegen`, `rclone`, `document-review`; agents `design-iterator`, `design-implementation-reviewer`, `agent-native-reviewer`.
 - `bug-reproduction-validator` agent (use `/reproduce-bug`).
 - Commands `feature-video`, `test-browser`, `agent-native-audit`, `generate_command`, `changelog`; `create-agent-skill` and `heal-skill` (use `superpowers:writing-skills`); `resolve_parallel` (use `superpowers:dispatching-parallel-agents`).
+- The 4.x config-file fallback: commands and `/setup` read only `py-micro-superpowers.local.md`.
 
 ### Changed
 - `migration-reviewer` absorbs `data-integrity-guardian` and `deployment-verification-agent`, including the deploy Go/No-Go section and service order; with nothing in scope it answers `Not applicable (no migrations)`.
@@ -46,7 +47,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The markdown body of `py-micro-superpowers.local.md` reaches review agents as `<review_context>`.
 - In pipeline mode without `--services`, a spec's `## Services` section limits brainstorm's spec copies and plan's split to the services it names; a named service that discovery did not find stops the run.
 - The session-start dependency check warns when `python3` is missing, treats a superpowers prerelease (e.g. `7.1.0-rc1`) as older than the release, and treats a build-sha suffix as the release.
-- `/deepen-plan` reads the legacy config file as a fallback.
 - `/resolve-todos` protects the same pipeline artifacts as `/workflows:review`.
 - `/workflows:work` passes the service path and `<focus_context>` to `python-lint`.
 - `postgresql-reviewer` flags missing uniqueness (code that assumes a unique column with no constraint behind it) instead of unique constraints without an index.
@@ -66,7 +66,7 @@ Old names in `py-micro-superpowers.local.md` keep working: they are mapped or sk
 - Commands `feature-video`, `test-browser`, `agent-native-audit`, `generate_command`, `changelog`: removed.
 - Commands `create-agent-skill`, `heal-skill`: removed; use `superpowers:writing-skills`.
 - Command `resolve_parallel`: removed; use `superpowers:dispatching-parallel-agents`.
-- Config file `compound-engineering.local.md`: now `py-micro-superpowers.local.md` (the old file is still read as a fallback).
+- Config file `compound-engineering.local.md`: rename it to `py-micro-superpowers.local.md`; 5.0.0 no longer reads it.
 - Agents are dispatched as `py-micro-superpowers:<dir>:<name>`; roster entries stay bare names.
 - `/setup` no longer writes `plan_review_agents`, `frameworks` or `database`. Older configs may keep these keys; they are ignored.
 - `/workflows:review` no longer writes todo files by default; findings are reported inline. Pass `--todos` to write them under `todos/` for `/resolve-todos`.
