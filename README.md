@@ -145,7 +145,7 @@ Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by 
 | `migration-reviewer` | opus | Migration safety, data-migration validation, schema drift (Django + Alembic) |
 | `architecture-strategist` | opus | Architectural integrity, patterns, anti-patterns, duplication |
 | `data-integrity-guardian` | opus | Data models, constraints, transactions, privacy |
-| `deployment-verification-agent` | opus | Go/No-Go deployment checklists |
+| `deployment-verification-agent` | opus | Deployment-risk findings (Go/No-Go checklist returns in 5.0.0) |
 | `performance-oracle` | opus | Algorithmic complexity, queries, async runtime, memory |
 | `security-sentinel` | opus | Security audits and OWASP compliance |
 | `agent-native-reviewer` | sonnet | Action + context parity for agent-native features |
