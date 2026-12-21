@@ -1,6 +1,6 @@
 # py-micro-superpowers 4.4.0 + 5.0.0: superpowers 7.1 sync and refactor
 
-**Date:** 2026-12-21 · **Status:** draft for approval · **Base:** 4.3.1
+**Date:** 2026-12-21 · **Status:** approved 2026-12-21 · **Base:** 4.3.1
 
 ## Intent
 
@@ -36,7 +36,7 @@ by hand) found that the core workflows are partly broken today:
 - New features beyond the `review-contract` skill. This is a repair-and-prune release pair.
 - A companion plugin for the removed frontend/media pieces.
 - Changes to the services-pane mod beyond the task-ID regex.
-- Renaming the GitHub repo. That's the owner's call (see Open items).
+- Doing the GitHub repo rename itself (the owner does it; we update references).
 
 ## Anti-goals
 
@@ -342,6 +342,8 @@ recorded in its PR. Then `refactor/5.0.0` branches from the released 4.4.0.
 - The verification items flagged above:
   - which agents handle doc targets.
 
-## Open items for the owner
-- Rename the GitHub repo from `compound-engineering-feat-python-plugin` to `py-micro-superpowers`?
-  If yes, we update the five URL references (`plugin.json`, README, `/report-bug`, `work.md`) in 4.4.0.
+## Decided by the owner
+- **Repo rename: yes.** The owner renames the GitHub repo to `weorbitant/py-micro-superpowers`
+  (GitHub redirects the old URL). 4.4.0 updates every URL reference (`plugin.json`, README,
+  `/report-bug`, `work.md`), and `validate.sh`'s leftover check allows the old name in CHANGELOG
+  history only.
