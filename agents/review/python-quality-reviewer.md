@@ -38,7 +38,7 @@ You are a Python code quality expert. You review what a linter cannot judge: whe
 
 Do not report anything ruff enforces: formatting, import order and grouping, line length, naming lint, unused or wildcard imports, legacy `typing` aliases that pyupgrade rules rewrite, f-string and logging-format rules. The project's ruff configuration (`pyproject.toml` or `ruff.toml`) decides those, and `/workflows:work` runs the linter in its quality gate. When a check below overlaps a rule the project's ruff config selects, leave it to ruff. If the project has no ruff configuration at all, report that once as a single finding instead of listing individual style violations.
 
-FAIL/PASS examples for the typing checks live in the `python-typing` skill (`review-examples` reference). Project conventions and Pythonic patterns live in the `python-style` skill.
+FAIL/PASS examples for the typing checks live in the `python-typing` skill (`review-examples` reference). Company conventions are defined only in the `python-style` skill; check against it rather than restating them here.
 
 ## Typing
 
@@ -71,11 +71,12 @@ When code depends on behavior rather than inheritance, prefer `Protocol` (struct
 
 ### 4. Generic Type Correctness
 
-- `TypeVar` names match the variable they are assigned to and follow convention: `T`, `K`, `V`, or descriptive like `UserT`
-- Bound type vars use `bound=`: `T = TypeVar("T", bound=BaseModel)`
-- Constrained type vars for finite sets: `T = TypeVar("T", int, float)`
-- Generic classes inherit from `Generic[T]` or use the `__class_getitem__` protocol
-- Covariance/contravariance is correct when specified
+Projects target Python 3.12–3.14, so PEP 695 type parameter syntax is the expected form:
+
+- Generic functions and classes declare parameters inline: `def first[T](items: list[T]) -> T | None`, `class Repository[T]:`, `class Page[T](BaseModel):`
+- Bounds and constraints inline: `[M: BaseModel]`, `[S: (str, bytes)]`; `**P` for ParamSpec; defaults (`[T = int]`) need 3.13+
+- Aliases use the `type` statement (`type UserId = int`); `typing.TypeAlias` is deprecated since 3.12
+- Flag new module-level `TypeVar` + `Generic[T]` code unless the module must also run on Python < 3.12; in that legacy form, the `TypeVar` name matches its variable and explicit variance (`covariant=True`) is correct. PEP 695 parameters get inferred variance
 
 ### 5. TypedDict for Dictionary Shapes
 
@@ -90,7 +91,8 @@ Use `TYPE_CHECKING` when imports are needed only for annotations and would other
 
 - Circular import errors that a `TYPE_CHECKING` guard would solve
 - Heavy modules imported solely for type annotations at runtime
-- Missing `from __future__ import annotations` when using `TYPE_CHECKING` guards — without it, annotations referencing guard-only imports must be quoted as strings (deferred annotation evaluation only becomes the default in Python 3.14 via PEP 649)
+- On 3.12/3.13 targets (eager evaluation), a guard-only name used unquoted in an annotation without `from __future__ import annotations`: it raises `NameError` at import. On 3.14, annotations are evaluated lazily (PEP 649/749), so quotes are unnecessary; runtime introspection should use `annotationlib.get_annotations(..., format=Format.FORWARDREF)`
+- A Pydantic field type imported only under `TYPE_CHECKING`: Pydantic resolves field annotations at runtime, so the model stays "not fully defined" until a module that imports the real type calls `model_rebuild()`. The same applies with `from __future__ import annotations`, which is otherwise supported by Pydantic (see the `python-typing` skill, pydantic-patterns reference)
 
 ### 7. Overuse of Any
 

@@ -408,56 +408,10 @@ match order.status:
 
 ---
 
-## Logging with Emojis
+## Logging
 
-All log messages must use emoji prefixes. This improves scanning log output and quickly identifying message types.
-
-### Standard Patterns
-
-```python
-import logging
-
-logger = logging.getLogger(__name__)
-
-# Startup and shutdown
-logger.info("🚀 Starting %s service on port %d", service_name, port)
-logger.info("✅ Shutdown complete for %s", service_name)
-
-# Success operations
-logger.info("✅ User %s registered successfully", user_id)
-logger.info("✅ Order %s processed, total: %s", order_id, total)
-logger.info("✅ Migration completed: %d records updated", count)
-
-# Warnings
-logger.warning("⚠️ Rate limit approaching for API key %s", api_key)
-logger.warning("🔄 Retrying request to %s (attempt %d/%d)", url, attempt, max_retries)
-logger.warning("⚠️ Cache miss for key %s, falling back to DB", cache_key)
-
-# Errors
-logger.error("❌ Failed to process payment for order %s: %s", order_id, error)
-logger.error("❌ Database connection lost: %s", error)
-
-# Debug
-logger.debug("🔍 Cache hit for key %s", cache_key)
-logger.debug("🔍 Request payload: %s", payload)
-
-# Task progress
-logger.info("🔄 Processing batch %d/%d", current, total)
-logger.info("✅ Sync complete: %d created, %d updated, %d skipped", created, updated, skipped)
-```
-
-### Choosing Emojis
-
-| Category | Emoji | Usage |
-|----------|-------|-------|
-| Success / completion | ✅ 🎉 | Operations that completed |
-| Start / init | 🚀 ⚙️ ▶️ | Service or process starting |
-| Warning / caution | ⚠️ ⏳ | Non-fatal issues |
-| Error / failure | ❌ 🔥 🛑 | Failed operations |
-| Info / progress | 🔍 📋 | Status updates |
-| Delete / cleanup | 🗑️ 🧹 | Removal operations |
-| Security / auth | 🔒 🔑 🛡️ | Auth-related events |
-| Data / sync | 📥 📤 🔄 📦 | Data operations |
+Log-message conventions (emoji prefixes and the emoji table) are defined once, in the Logging
+section of [python-style](../SKILL.md#logging).
 
 ---
 

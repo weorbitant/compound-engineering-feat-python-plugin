@@ -1,31 +1,12 @@
 # Python Conventions Reference
 
-This reference codifies PEP 8 rules with project-specific overrides. Every rule includes concrete good/bad examples.
-
----
-
-## Line Length
-
-**Project override: 100 characters** (PEP 8 default is 79).
-
-```python
-# Bad -- exceeds 100 characters
-result = some_service.process_transaction(user_id=current_user.id, amount=calculated_total, currency=default_currency, metadata=transaction_metadata)
-
-# Good -- break at logical points
-result = some_service.process_transaction(
-    user_id=current_user.id,
-    amount=calculated_total,
-    currency=default_currency,
-    metadata=transaction_metadata,
-)
-```
+Good/bad examples for the conventions defined in [python-style](../SKILL.md). That file is the single source for the company conventions; this reference only illustrates them. Line length is whatever the project's `[tool.ruff] line-length` says, and ruff enforces it.
 
 ---
 
 ## Type Hints
 
-Use modern built-in generics (Python 3.10+). Never import from `typing` for basic container types.
+Use built-in generics and `|` unions (the supported range is Python 3.12–3.14). Never import from `typing` for basic container types. For generics, type parameters and aliases, see the [python-typing](../../python-typing/SKILL.md) skill.
 
 ### Basic Types
 
@@ -100,14 +81,15 @@ data: Sequence[int]
 ### Type Aliases
 
 ```python
-# Simple alias
-UserID = int
-Headers = dict[str, str]
-
-# Complex alias with TypeAlias (when needed for clarity)
+# Bad -- typing.TypeAlias is deprecated since 3.12, and recursion needs quotes
 from typing import TypeAlias
 
 JSONValue: TypeAlias = str | int | float | bool | None | list["JSONValue"] | dict[str, "JSONValue"]
+
+# Good -- the type statement (3.12+) is lazily evaluated, so recursion needs no quotes
+type UserID = int
+type Headers = dict[str, str]
+type JSONValue = str | int | float | bool | None | list[JSONValue] | dict[str, JSONValue]
 ```
 
 ### Function Signatures
@@ -311,10 +293,10 @@ message = "User {} has {} items".format(username, item_count)
 message = f"User {username} has {item_count} items"
 ```
 
-For log messages, use `%s` style (logging module handles lazy formatting) and always prefix with an emoji:
+For log messages, use `%s` style (the logging module formats lazily). The emoji prefix is a company convention defined in [python-style](../SKILL.md#logging):
 
 ```python
-# Good -- logging uses % style for lazy evaluation, emoji prefix for readability
+# Good -- logging uses % style for lazy evaluation
 logger.info("📦 Processing order %s for user %s", order_id, user_id)
 ```
 

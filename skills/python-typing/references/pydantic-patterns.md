@@ -300,8 +300,11 @@ class Config(BaseModel):
 
 ## Nested Models and Forward References
 
+Pydantic resolves field annotations at runtime, when the class is created. A name that does not
+exist yet leaves the model incomplete; using it raises `PydanticUserError` ("`X` is not fully
+defined") until the name exists and `model_rebuild()` is called.
+
 ```python
-from __future__ import annotations
 from pydantic import BaseModel
 
 class Address(BaseModel):
@@ -312,24 +315,46 @@ class Address(BaseModel):
 class Company(BaseModel):
     name: str
     address: Address
-    employees: list[Employee]  # forward reference resolved by __future__ annotations
+    employees: list["Employee"]  # quotes needed on 3.12/3.13; optional on 3.14+
 
 class Employee(BaseModel):
     name: str
     email: str
-    company: Company | None = None  # circular reference
+    company: Company | None = None
 
-# model_rebuild() resolves forward references if not using __future__ annotations
-Company.model_rebuild()
-Employee.model_rebuild()
+Company.model_rebuild()  # Employee exists now
 
-# Nested construction from dicts
 company = Company(
     name="Acme",
     address={"street": "123 Main", "city": "Springfield"},
     employees=[{"name": "Alice", "email": "alice@acme.com"}],
 )
 ```
+
+On Python 3.14+ annotations are no longer evaluated eagerly, so `list[Employee]` and a
+self-referencing `sibling: Foo | None` work without quotes.
+
+### `from __future__ import annotations` in Pydantic Modules
+
+The future import (PEP 563) is supported: it turns every annotation into a string, and Pydantic
+evaluates those strings at class creation against the module globals plus, for a model defined
+inside a function, a snapshot of that function's locals taken when the class is defined. It is
+not a blanket ban, but it causes problems in these cases:
+
+- **Field types imported under `if TYPE_CHECKING:`.** The name never exists at runtime, so the
+  model stays incomplete. Import field types normally, or (for cyclic model imports) keep one side
+  under `TYPE_CHECKING` and call `model_rebuild()` from a module where both models are imported,
+  e.g. the package `__init__.py`.
+- **Models defined inside a function** that reference a local type defined after the class. The
+  locals snapshot does not include it, and a later `model_rebuild()` will not find it either.
+  Function locals are considered only for Pydantic models, not for stdlib dataclasses, TypedDicts
+  or NamedTuples defined in the same function.
+- **Errors move later.** Without the import, an undefined name fails with `NameError` at class
+  definition (3.12/3.13). With it, the class is created and the failure surfaces on first
+  validation or schema generation.
+
+On Python 3.14 the future import is deprecated (removal not before Python 3.13 reaches end of
+life in 2029); code that targets 3.14 only gets forward references without it.
 
 ## Serialization: model_dump and model_dump_json
 
@@ -524,15 +549,13 @@ class Canvas(BaseModel):
 
 ## Generic Models
 
-Create reusable model templates parameterized by type.
+Create reusable model templates parameterized by type. On Python 3.12+ declare the type
+parameter on the class (PEP 695); Pydantic supports this syntax directly.
 
 ```python
-from typing import Generic, TypeVar
 from pydantic import BaseModel, computed_field
 
-T = TypeVar("T")
-
-class PaginatedResponse(BaseModel, Generic[T]):
+class PaginatedResponse[T](BaseModel):
     items: list[T]
     total: int
     page: int
@@ -564,16 +587,16 @@ response = UserPage(
 )
 ```
 
+The legacy form, `T = TypeVar("T")` plus `class PaginatedResponse(BaseModel, Generic[T])`, is
+only needed for code that must also run on Python < 3.12.
+
 ### Generic with Multiple Parameters
 
 ```python
-from typing import Generic, Self, TypeVar
+from typing import Self
 from pydantic import BaseModel, model_validator
 
-T = TypeVar("T")
-E = TypeVar("E")
-
-class Result(BaseModel, Generic[T, E]):
+class Result[T, E](BaseModel):
     data: T | None = None
     error: E | None = None
     success: bool
@@ -586,11 +609,11 @@ class Result(BaseModel, Generic[T, E]):
             raise ValueError("failed result must have error")
         return self
 
-class ValidationError(BaseModel):
+class FieldError(BaseModel):
     field: str
     message: str
 
-UserResult = Result[User, ValidationError]
+UserResult = Result[User, FieldError]
 ```
 
 ## FastAPI Integration
