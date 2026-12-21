@@ -1,9 +1,27 @@
 # Changelog
 
-All notable changes to the compound-engineering-feat-python plugin will be documented in this file.
+All notable changes to py-micro-superpowers will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [4.3.1] - 2026-12-21
+
+### Fixed
+- `services-pane` 0.1.1:
+  - Test results are marked `(stale)` when files change by any means (formatters, hooks,
+    other tools), not only through Claude's edits.
+  - Test ages refresh every 60 s while the pane is open; the ticker stops when the pane closes.
+  - A refresh that a hook refused no longer stalls the pane; an older build can't overwrite a newer one.
+  - Start work and Ship are hidden when `/workflows:work` isn't available, and a failed press shows a toast.
+  - pytest runs are attributed to a service from absolute paths too.
+- `scripts/validate.sh` fails the build on an invalid mod `hooks.json`, and its stale-reference
+  guard is case-insensitive.
+- README version badge was stuck at 4.2.0.
+
+### Changed
+- `mods/services-pane/tsconfig.json` is now committed.
+- CHANGELOG header names this plugin.
 
 ## [4.3.0] - 2026-11-05
 
