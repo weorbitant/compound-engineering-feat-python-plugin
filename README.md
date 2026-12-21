@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-4.4.0-6366f1" alt="Version 4.4.0"></a>
-  <img src="https://img.shields.io/badge/agents-22-4b8bbe" alt="22 agents">
+  <img src="https://img.shields.io/badge/agents-20-4b8bbe" alt="20 agents">
   <img src="https://img.shields.io/badge/commands-9-4b8bbe" alt="9 commands">
   <img src="https://img.shields.io/badge/skills-16-4b8bbe" alt="16 skills">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
@@ -103,7 +103,7 @@ Each workflow command:
 | `/triage` | Triage and prioritize issues |
 | `/report-bug` | Report a plugin bug |
 
-## Agents (22)
+## Agents (20)
 
 Agents run as sub-processes during workflows, grouped by specialization. A 3-tier model strategy keeps cost proportional to stakes:
 
@@ -123,16 +123,14 @@ Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by 
 | `django-reviewer` | sonnet | Models, views, URLs, admin, signals, middleware, Ninja |
 | `django-drf-reviewer` | sonnet | DRF serializers, viewsets, permissions, pagination |
 | `django-celery-reviewer` | sonnet | Task design, idempotency, retry strategy, queue routing |
-| `fastapi-reviewer` | sonnet | Routes, DI, async correctness, OpenAPI + SQLAlchemy data layer, Alembic |
+| `fastapi-reviewer` | sonnet | Routes, DI, async correctness, OpenAPI + SQLAlchemy data layer |
 | `pytest-reviewer` | sonnet | Fixtures, isolation, assertions, mocking, async |
-| `postgresql-reviewer` | sonnet | Query optimization, indexing, connection pooling |
+| `postgresql-reviewer` | sonnet | Query optimization, indexing, constraints, transactions, connection pooling |
 | `postgis-reviewer` | sonnet | SRID consistency, spatial indexing, GeoDjango |
-| `migration-reviewer` | opus | Migration safety, data-migration validation, schema drift (Django + Alembic) |
+| `migration-reviewer` | opus | Migration safety, backfills, schema drift, deploy Go/No-Go and service order (Django + Alembic) |
 | `architecture-strategist` | opus | Architectural integrity, patterns, anti-patterns, duplication |
-| `data-integrity-guardian` | opus | Data models, constraints, transactions, privacy |
-| `deployment-verification-agent` | opus | Deployment-risk findings (Go/No-Go checklist returns in 5.0.0) |
 | `performance-oracle` | opus | Algorithmic complexity, queries, async runtime, memory |
-| `security-sentinel` | opus | Security audits and OWASP compliance |
+| `security-sentinel` | opus | Security audits, PII handling, OWASP compliance |
 | `code-simplicity-reviewer` | sonnet | Final pass for simplicity and minimalism |
 
 ### Research

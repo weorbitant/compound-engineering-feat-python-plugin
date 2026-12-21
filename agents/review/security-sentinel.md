@@ -1,6 +1,6 @@
 ---
 name: security-sentinel
-description: "Performs security audits for vulnerabilities, input validation, auth/authz, hardcoded secrets, and OWASP compliance. Use when reviewing code for security issues or before deployment."
+description: "Performs security audits for vulnerabilities, input validation, auth/authz, hardcoded secrets, PII handling, and OWASP compliance. Use when reviewing code for security issues or before deployment."
 model: opus
 skills:
   - review-contract
@@ -74,6 +74,13 @@ You will systematically execute these security scans:
    - Document compliance status for each category
    - Provide specific remediation steps for any gaps
 
+7. **PII Handling**
+   - Identify fields holding personal data (names, emails, phone numbers, addresses, government IDs, payment data, location)
+   - Verify sensitive fields are encrypted or hashed at rest where the threat model requires it, and never logged, sent to error trackers, or returned by endpoints that do not need them
+   - Check that deletion and retention paths exist (e.g. GDPR right to erasure) and cover copies in caches, search indexes, analytics exports and backups
+   - Flag production data copied into fixtures, seeds, or non-production databases without anonymization
+   - Verify access to PII is authorized per record and audited where the domain requires it
+
 ## Security Requirements Checklist
 
 For every review, you will verify:
@@ -87,6 +94,7 @@ For every review, you will verify:
 - [ ] CSRF protection enabled
 - [ ] Security headers properly configured
 - [ ] Error messages don't leak sensitive information
+- [ ] PII is minimized, protected at rest, kept out of logs, and deletable
 - [ ] Dependencies are up-to-date and vulnerability-free
 
 ## Output Format

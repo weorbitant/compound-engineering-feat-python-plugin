@@ -71,16 +71,14 @@ From the same `py-micro-superpowers.local.md`, parse `workflow_skills.review`. L
 
 Some agents only run when the PR matches specific criteria:
 
-**Migration agents** — run if the PR contains any of:
+**Migration reviewer** — runs if the PR contains any of:
 - `*/migrations/*.py` (Django migrations)
 - `alembic/versions/*.py` (Alembic migrations)
 - Files modifying ID/enum/mapping columns
 - Data migration scripts or management commands
 - Title/body mentioning: migration, backfill, data transformation, ID mapping
 
-If matched, add to the agent roster:
-- `migration-reviewer` (`py-micro-superpowers:review:migration-reviewer`) — migration safety, data-migration validation, schema-drift detection
-- `deployment-verification-agent` (`py-micro-superpowers:review:deployment-verification-agent`) — deployment-risk findings in the `review-contract` format (findings only in 4.4.0; the Go/No-Go checklist returns in 5.0.0)
+If matched, add `migration-reviewer` (`py-micro-superpowers:review:migration-reviewer`) to the agent roster, unless it is already there: migration safety, data and backfill validation, schema drift, deploy readiness, and a trailing `## Go/No-Go` section (with a `Deploy order:` line for multi-service changes).
 
 ## Step 6: Protected Artifacts
 
@@ -101,7 +99,7 @@ These are living pipeline artifacts. Do not create todos for their removal.
 2. **Contract.** Read `${CLAUDE_PLUGIN_ROOT}/skills/review-contract/SKILL.md` and keep its body (below the frontmatter).
 3. **Baseline template.** Load the `superpowers:requesting-code-review` skill only to learn its base directory (printed when it loads); do not follow its own dispatch steps. Read `code-reviewer.md` from that directory and take the prompt inside its code block.
 4. **Dispatch, in one message**, all of the following Agent calls in parallel:
-   - One per roster agent from Step 3, one per conditional agent from Step 5, and the always-on `code-simplicity-reviewer` (once, even if already in the roster). Use the `subagent_type` resolved by the Step 3 rule: `py-micro-superpowers:<dir>:<agent>` for plugin agents (the always-on agent is `py-micro-superpowers:review:code-simplicity-reviewer`; the conditional agents are `py-micro-superpowers:review:migration-reviewer` and `py-micro-superpowers:review:deployment-verification-agent`), `<agent>` for project agents. Each prompt contains:
+   - One per roster agent from Step 3, the conditional agent from Step 5 (once), and the always-on `code-simplicity-reviewer` (once, even if already in the roster). Use the `subagent_type` resolved by the Step 3 rule: `py-micro-superpowers:<dir>:<agent>` for plugin agents (the always-on agent is `py-micro-superpowers:review:code-simplicity-reviewer`; the conditional agent is `py-micro-superpowers:review:migration-reviewer`), `<agent>` for project agents. Each prompt contains:
      - the review target and diff range (`git diff BASE_SHA...HEAD_SHA`);
      - the `<focus_context>` block from Step 2 (when built);
      - the protected-artifacts rule from Step 6;
@@ -117,7 +115,7 @@ These are living pipeline artifacts. Do not create todos for their removal.
 
 ## Step 8: Merge & Todos
 
-1. **Collect** every agent's findings.
+1. **Collect** every agent's findings. Set aside `migration-reviewer`'s `## Go/No-Go` section unchanged; it is not a finding and is not merged, deduped or filed as a todo.
 2. **Map severity to priority.** Contract agents: Critical → P1, Important → P2, Minor → P3. Baseline reviewer: Critical → P1, Important → P2, anything else → P3.
 3. **Dedupe.** Findings with the same `path:line` and the same category, or obviously the same issue, merge into one. Keep the highest priority and list every reporting agent.
 4. **Drop** findings on protected artifacts (Step 6).
@@ -133,6 +131,7 @@ Then, **by default**, use the `file-todos` skill to create one todo file per mer
 Summarize:
 - PR/branch reviewed.
 - Number of P1/P2/P3 findings.
+- **Go/No-Go** (only when `migration-reviewer` ran): its `## Go/No-Go` section verbatim under its own heading, including any `Deploy order:` line.
 - "Declined to judge" items awaiting the user's decision (if any).
 - Path to todos/ (if file-todos was used).
 - Next-step recommendation (e.g., "Address P1 findings before merging").

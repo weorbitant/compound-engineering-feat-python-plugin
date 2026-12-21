@@ -54,7 +54,7 @@
 ### Depth
 - **Fast:** stack + `code-simplicity-reviewer` only
 - **Thorough:** stack + all selected focus areas
-- **Comprehensive:** thorough + `git-history-analyzer, data-integrity-guardian`
+- **Comprehensive:** thorough + `git-history-analyzer`
 
 ### Auto-configure defaults
 Always include: `python-quality-reviewer, pytest-reviewer, code-simplicity-reviewer, security-sentinel, performance-oracle`

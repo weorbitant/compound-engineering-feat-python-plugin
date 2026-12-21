@@ -36,3 +36,6 @@ SQLAlchemy against a PostgreSQL backend.
   anti-patterns, CTEs, window functions, batch operations, locking, and ORM integration
 - [monitoring.md](./references/monitoring.md) -- pg_stat views, vacuum tuning, bloat
   detection, replication monitoring, lock analysis, and query logging
+- [migration-examples.md](./references/migration-examples.md) -- Django and Alembic
+  migration examples: reversibility, lock-safe indexes and constraints, expand/contract,
+  backfills, verification SQL, drift fixes, deploy runbook, and multi-service deploy order

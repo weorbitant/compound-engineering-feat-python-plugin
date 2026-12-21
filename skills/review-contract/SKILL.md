@@ -39,6 +39,8 @@ One block per finding:
 
 Both headings are always present. Write `- None` under a list with no entries; no other empty form.
 
+An agent may append further sections after these two lists only when its own definition names them (e.g. `migration-reviewer`'s `## Go/No-Go`); they are not findings.
+
 ## Rules
 
 - No positive observations, no N/A rows, no PASS matrices, no summaries.
