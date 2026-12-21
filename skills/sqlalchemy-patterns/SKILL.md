@@ -68,6 +68,9 @@ engine = create_async_engine(
 async_session_factory = async_sessionmaker(engine, expire_on_commit=False)
 ```
 
+Sync services use `create_engine(...)` and `SessionFactory = sessionmaker(engine)` the same
+way; see [sqlalchemy.md](./references/sqlalchemy.md) ("Engine and Session").
+
 ### Session per Unit of Work
 
 ```python
@@ -78,6 +81,11 @@ async def get_user(user_id: int) -> User | None:
     async with async_session_factory() as session:
         result = await session.execute(select(User).where(User.id == user_id))
         return result.scalar_one_or_none()
+
+
+def get_user_sync(user_id: int) -> User | None:  # sync service, Celery task, script
+    with SessionFactory() as session:
+        return session.get(User, user_id)
 
 
 async def create_user(email: str, name: str) -> None:
@@ -115,9 +123,10 @@ logger.error("❌ Database connection failed: %s", exc)
 
 ## Reference Documents
 
-- [sqlalchemy.md](./references/sqlalchemy.md) -- SQLAlchemy 2.0 patterns (async-focused): declarative
-  models, session lifecycle, query patterns, relationship loading, repository pattern,
-  transactions, and connection pooling
+- [sqlalchemy.md](./references/sqlalchemy.md) -- SQLAlchemy 2.x patterns, sync and async:
+  declarative models, engine and session per unit of work, `select()` query patterns,
+  relationship loading, repository pattern, transactions, connection pooling, and a
+  separate FastAPI integration section
 - [alembic.md](./references/alembic.md) -- Alembic migration management: async setup,
   autogeneration, data migrations, branching, CI/CD integration, and zero-downtime strategies
 

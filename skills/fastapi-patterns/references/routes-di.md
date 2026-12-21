@@ -7,7 +7,12 @@ annotations for automatic parameter parsing and validation.
 
 ### Path and Query Parameters
 
+Declare parameter metadata with `Annotated[T, Path(...)]` / `Annotated[T, Query(...)]` and
+put the default after `=`, the same style used for dependencies.
+
 ```python
+from typing import Annotated
+
 from fastapi import APIRouter, Path, Query
 
 router = APIRouter()
@@ -15,17 +20,17 @@ router = APIRouter()
 
 @router.get("/items/{item_id}")
 async def get_item(
-    item_id: int = Path(..., gt=0, description="The item ID"),
-    include_details: bool = Query(False, description="Include full details"),
+    item_id: Annotated[int, Path(gt=0, description="The item ID")],
+    include_details: Annotated[bool, Query(description="Include full details")] = False,
 ) -> ItemResponse:
     ...
 
 
 @router.get("/items")
 async def list_items(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(20, ge=1, le=100),
-    category: str | None = Query(None),
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    category: str | None = None,
 ) -> list[ItemResponse]:
     ...
 ```
@@ -52,6 +57,8 @@ async def create_item(item: ItemCreate) -> ItemResponse:
 ### Multiple Parameter Sources
 
 ```python
+from typing import Annotated
+
 from fastapi import APIRouter, Body, Header
 
 
@@ -59,8 +66,8 @@ from fastapi import APIRouter, Body, Header
 async def update_item(
     item_id: int,
     item: ItemUpdate,
-    x_request_id: str = Header(...),
-    priority: int = Body(0, embed=True),
+    x_request_id: Annotated[str, Header()],
+    priority: Annotated[int, Body(embed=True)] = 0,
 ) -> ItemResponse:
     ...
 ```
@@ -123,22 +130,33 @@ router.include_router(admin_settings_router)
 
 ## Dependency Injection
 
-Use `Depends()` to inject shared logic, resources, and configuration into route handlers.
+Inject shared logic, resources, and configuration into route handlers with
+`Annotated[T, Depends(...)]`, the only dependency style to use (not the legacy form that
+puts `Depends(...)` in the parameter default). Give each reused dependency a type
+alias (`SettingsDep`, `DbSession`, `CurrentUser`) in `dependencies.py` so route signatures
+stay short and the type stays visible to mypy and the editor.
 
 ### Basic Dependencies
 
 ```python
+from functools import lru_cache
+from typing import Annotated
+
 from fastapi import Depends
 
 from config import Settings
 
 
+@lru_cache
 def get_settings() -> Settings:
     return Settings()
 
 
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
 @router.get("/info")
-async def app_info(settings: Settings = Depends(get_settings)) -> dict:
+async def app_info(settings: SettingsDep) -> dict:
     return {"app_name": settings.app_name, "version": settings.version}
 ```
 
@@ -146,7 +164,10 @@ async def app_info(settings: Settings = Depends(get_settings)) -> dict:
 
 ```python
 from collections.abc import AsyncGenerator
+from typing import Annotated
 
+from fastapi import Depends
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 async_session = async_sessionmaker(engine, expire_on_commit=False)
@@ -157,11 +178,18 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+
 @router.get("/items")
-async def list_items(db: AsyncSession = Depends(get_db)) -> list[ItemResponse]:
-    result = await db.execute(select(Item))
-    return result.scalars().all()
+async def list_items(db: DbSession) -> list[ItemResponse]:
+    result = await db.scalars(select(Item))
+    return result.all()
 ```
+
+Engine and session setup (pool sizing, `expire_on_commit`, transactions) lives in
+`sqlalchemy-patterns`; see [async-patterns.md](./async-patterns.md) for the async session
+dependency used across these references.
 
 ### Sub-Dependencies
 
@@ -169,8 +197,8 @@ Dependencies can depend on other dependencies, forming a chain.
 
 ```python
 async def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: DbSession,
 ) -> User:
     user = await authenticate_token(db, token)
     if not user:
@@ -179,17 +207,18 @@ async def get_current_user(
 
 
 async def get_current_active_user(
-    user: User = Depends(get_current_user),
+    user: Annotated[User, Depends(get_current_user)],
 ) -> User:
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Inactive user")
     return user
 
 
+CurrentUser = Annotated[User, Depends(get_current_active_user)]
+
+
 @router.get("/me")
-async def read_me(
-    user: User = Depends(get_current_active_user),
-) -> UserResponse:
+async def read_me(user: CurrentUser) -> UserResponse:
     return user
 ```
 
@@ -207,25 +236,27 @@ async def get_http_client() -> AsyncGenerator[httpx.AsyncClient, None]:
 
 ### Class-Based Dependencies
 
+`Annotated[Cls, Depends()]` (no argument) tells FastAPI to instantiate the annotated class.
+
 ```python
 class Pagination:
     def __init__(
         self,
-        skip: int = Query(0, ge=0),
-        limit: int = Query(20, ge=1, le=100),
+        skip: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
     ):
         self.skip = skip
         self.limit = limit
 
 
+PaginationDep = Annotated[Pagination, Depends()]
+
+
 @router.get("/items")
-async def list_items(
-    pagination: Pagination = Depends(),
-    db: AsyncSession = Depends(get_db),
-) -> list[ItemResponse]:
-    query = select(Item).offset(pagination.skip).limit(pagination.limit)
-    result = await db.execute(query)
-    return result.scalars().all()
+async def list_items(pagination: PaginationDep, db: DbSession) -> list[ItemResponse]:
+    stmt = select(Item).offset(pagination.skip).limit(pagination.limit)
+    result = await db.scalars(stmt)
+    return result.all()
 ```
 
 ### Router-Level Dependencies
@@ -287,9 +318,7 @@ class PaginatedResponse(BaseModel, Generic[T]):
 
 
 @router.get("/items")
-async def list_items(
-    pagination: Pagination = Depends(),
-) -> PaginatedResponse[ItemResponse]:
+async def list_items(pagination: PaginationDep) -> PaginatedResponse[ItemResponse]:
     ...
 ```
 
@@ -358,50 +387,66 @@ app.add_middleware(
 )
 ```
 
-### Custom Middleware
+### Custom Middleware: Pure ASGI
+
+Write custom middleware as a pure ASGI class (`__init__(app)` + `async __call__(scope,
+receive, send)`). Do not use `BaseHTTPMiddleware` / `@app.middleware("http")`: Starlette
+documents that it stops `contextvars` changes from propagating upwards, and that it breaks
+propagation for any pure ASGI middleware placed after it. Pass non-HTTP scopes (lifespan,
+websocket) straight through, and modify the response by wrapping `send`.
 
 ```python
 import time
 
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
-from starlette.responses import Response
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
-class TimingMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next) -> Response:
+class TimingMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
         start = time.perf_counter()
-        response = await call_next(request)
-        duration = time.perf_counter() - start
-        response.headers["X-Process-Time"] = f"{duration:.4f}"
-        logger.info(
-            "⏱️ %s %s completed in %.4fs",
-            request.method,
-            request.url.path,
-            duration,
-        )
-        return response
+
+        async def send_with_timing(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                duration = time.perf_counter() - start
+                headers = MutableHeaders(scope=message)
+                headers.append("X-Process-Time", f"{duration:.4f}")
+                logger.info(
+                    "⏱️ %s %s completed in %.4fs",
+                    scope["method"],
+                    scope["path"],
+                    duration,
+                )
+            await send(message)
+
+        await self.app(scope, receive, send_with_timing)
 
 
 app.add_middleware(TimingMiddleware)
 ```
 
-### Pure ASGI Middleware (Better Performance)
+### Request ID Middleware
 
 ```python
+import uuid
+
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 
 class RequestIDMiddleware:
-    def __init__(self, app: ASGIApp):
+    def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
-    async def __call__(
-        self, scope: Scope, receive: Receive, send: Send,
-    ) -> None:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
-            request_id = str(uuid.uuid4())
-            scope.setdefault("state", {})["request_id"] = request_id
+            scope.setdefault("state", {})["request_id"] = str(uuid.uuid4())
         await self.app(scope, receive, send)
 
 
@@ -411,6 +456,10 @@ app.add_middleware(RequestIDMiddleware)
 ## Error Handling
 
 ### HTTPException
+
+A lookup that finds nothing raises 404. Never return 200 with `null` (or an empty object)
+for a missing resource: clients cannot tell "absent" from "present but empty", and the
+response model's contract is broken.
 
 ```python
 from fastapi import HTTPException
@@ -526,7 +575,8 @@ async def health_check() -> dict:
 
 ## Lifespan Events
 
-Use the lifespan context manager for startup/shutdown logic.
+Use the `lifespan` async context manager for startup/shutdown logic. The startup/shutdown
+event decorators are deprecated, and FastAPI skips them when a `lifespan` handler is passed.
 
 ```python
 from collections.abc import AsyncGenerator
@@ -554,17 +604,23 @@ app = FastAPI(lifespan=lifespan)
 ### Accessing Lifespan State in Dependencies
 
 ```python
-from fastapi import Request
+from typing import Annotated
+
+from fastapi import Depends, Request
+from redis import asyncio as aioredis
 
 
-def get_redis(request: Request):
+def get_redis(request: Request) -> aioredis.Redis:
     return request.app.state.redis
 
 
+RedisDep = Annotated[aioredis.Redis, Depends(get_redis)]
+
+
 @router.get("/cached/{key}")
-async def get_cached(
-    key: str, redis=Depends(get_redis),
-) -> dict:
+async def get_cached(key: str, redis: RedisDep) -> dict:
     value = await redis.get(key)
+    if value is None:
+        raise HTTPException(status_code=404, detail=f"Key {key} not found")
     return {"key": key, "value": value}
 ```

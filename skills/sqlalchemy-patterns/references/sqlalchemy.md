@@ -1,4 +1,13 @@
-# SQLAlchemy 2.0 Async Patterns
+# SQLAlchemy 2.x Patterns
+
+SQLAlchemy 2.x patterns for any Python service: web apps, Celery workers, CLI jobs and
+scripts. Models, `select()` queries and loading strategies are the same for sync and async;
+only the engine, the session class and `await` differ. Examples are async unless a section
+shows both. Use `select()` / `insert()` / `update()` / `delete()` statements executed through
+the session; the legacy `session.query()` API is not used.
+
+FastAPI wiring (request-scoped session dependency, lifespan disposal) is kept in one place:
+[FastAPI Integration](#fastapi-integration) at the end of this file.
 
 ## Declarative Models
 
@@ -139,12 +148,18 @@ product.discounted_price  # computed in Python
 stmt = select(Product).where(Product.discounted_price < 50)
 ```
 
-## Async Engine and Session
+## Engine and Session
 
-### Engine Configuration
+Create one engine and one session factory per process, at module or application scope.
+Open a new session for each unit of work (a request, a task, a CLI command) and close it
+when that work ends. A session is one transaction in progress: never share it between
+concurrent threads or asyncio tasks (SQLAlchemy: "Session per thread, AsyncSession per
+task").
+
+### Async Engine and Session Factory
 
 ```python
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 engine = create_async_engine(
     "postgresql+asyncpg://user:pass@localhost:5432/dbname",
@@ -152,114 +167,75 @@ engine = create_async_engine(
     max_overflow=10,
     pool_recycle=3600,
     pool_pre_ping=True,
-    echo=False,
 )
+
+async_session_factory = async_sessionmaker(engine, expire_on_commit=False)
 ```
 
-Connection pool parameters:
+Set `expire_on_commit=False` on async sessions: with the default (`True`) every attribute
+is expired at commit, and reading one afterwards triggers a lazy load, which raises
+`MissingGreenlet` under asyncio.
+
+### Sync Engine and Session Factory
+
+```python
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+engine = create_engine(
+    "postgresql+psycopg://user:pass@localhost:5432/dbname",
+    pool_size=20,
+    max_overflow=10,
+    pool_recycle=3600,
+    pool_pre_ping=True,
+)
+
+SessionFactory = sessionmaker(engine)
+```
+
+Connection pool parameters (both engines):
 - `pool_size` -- Number of persistent connections (default 5)
 - `max_overflow` -- Additional connections allowed beyond pool_size (default 10)
 - `pool_recycle` -- Seconds before a connection is recycled (prevents stale connections)
 - `pool_pre_ping` -- Test connection liveness before checkout (adds small overhead)
 - `pool_timeout` -- Seconds to wait for a connection from the pool (default 30)
 
-### Session Factory
+### Session per Unit of Work
+
+The context manager closes the session; `begin()` commits on success and rolls back on
+error.
 
 ```python
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-async_session_factory = async_sessionmaker(
-    engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
-)
-```
-
-Set `expire_on_commit=False` to prevent lazy-load attempts on committed objects, which
-would fail in async context.
-
-### Application Lifecycle
-
-```python
-from contextlib import asynccontextmanager
-
-from fastapi import FastAPI
+from sqlalchemy import select
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    yield
-    await engine.dispose()
-
-
-app = FastAPI(lifespan=lifespan)
-```
-
-Always dispose the engine on shutdown to close all pooled connections cleanly.
-
-## Session Lifecycle in FastAPI
-
-### Dependency Injection
-
-```python
-from collections.abc import AsyncGenerator
-
-from fastapi import Depends
-from sqlalchemy.ext.asyncio import AsyncSession
-
-
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
+# async
+async def deactivate_user(user_id: int) -> None:
     async with async_session_factory() as session:
-        yield session
+        async with session.begin():
+            user = await session.get(User, user_id)
+            if user is not None:
+                user.is_active = False
+
+
+# sync (Celery task, CLI command, script)
+def deactivate_user_sync(user_id: int) -> None:
+    with SessionFactory.begin() as session:  # commits and closes on exit
+        user = session.get(User, user_id)
+        if user is not None:
+            user.is_active = False
+
+
+def list_active_emails() -> list[str]:
+    with SessionFactory() as session:
+        return list(session.scalars(select(User.email).where(User.is_active == True)))
 ```
 
-The session is created when the dependency is resolved and closed after the response
-is sent. Each request gets its own session (request-scoped).
+### Disposing the Engine
 
-### Session with Auto-Commit on Success
-
-```python
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
-    async with async_session_factory() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-```
-
-This variant auto-commits if the route completes without exception and rolls back
-on any error. Choose this when most routes perform writes.
-
-### Nested Session Dependency for Services
-
-```python
-class UserService:
-    def __init__(self, session: AsyncSession) -> None:
-        self.session = session
-
-    async def create_user(self, email: str, name: str) -> User:
-        user = User(email=email, name=name)
-        self.session.add(user)
-        await self.session.flush()
-        return user
-
-
-async def get_user_service(
-    session: AsyncSession = Depends(get_session),
-) -> UserService:
-    return UserService(session)
-
-
-@app.post("/users")
-async def create_user(
-    payload: CreateUserRequest,
-    service: UserService = Depends(get_user_service),
-) -> UserResponse:
-    user = await service.create_user(payload.email, payload.name)
-    return UserResponse.model_validate(user)
-```
+Dispose the engine when the process shuts down, to close pooled connections cleanly:
+`await engine.dispose()` (async) or `engine.dispose()` (sync). Wire it into whatever owns the
+process lifecycle (FastAPI `lifespan`, a worker shutdown signal, the end of a script).
 
 ## Query Patterns
 
@@ -429,16 +405,12 @@ stmt = (
 Avoid `joinedload` for collections -- it duplicates parent rows and can create
 cartesian products.
 
-### subqueryload
+### subqueryload (Legacy)
 
-Executes a separate subquery. Use when `selectinload` would produce an `IN`
-clause that is too large:
-
-```python
-from sqlalchemy.orm import subqueryload
-
-stmt = select(Category).options(subqueryload(Category.products))
-```
+SQLAlchemy documents `subqueryload` as mostly legacy, superseded by `selectinload`.
+`selectinload` already batches parent keys (up to 500 per SELECT), so large collections do
+not need `subqueryload`. Its remaining use is composite-primary-key collections on SQL
+Server, which lacks tuple `IN`.
 
 ### Chained Loading
 
@@ -477,7 +449,6 @@ stmt = (
 | Many-to-one (e.g., order.user) | `joinedload` | Single query, no extra round trip |
 | One-to-many (e.g., user.orders) | `selectinload` | Avoids row duplication |
 | Many-to-many | `selectinload` | Avoids cartesian product |
-| Large collections (>1000) | `subqueryload` | Avoids large IN clause |
 | Already joined in query | `contains_eager` | Reuses existing join |
 
 ## Repository Pattern
@@ -548,29 +519,6 @@ class UserRepository:
         )
         result = await self.session.execute(stmt)
         return result.scalar_one()
-```
-
-### Wiring Repository into FastAPI
-
-```python
-from fastapi import Depends
-
-
-async def get_user_repo(
-    session: AsyncSession = Depends(get_session),
-) -> UserRepository:
-    return UserRepository(session)
-
-
-@app.get("/users/{user_id}")
-async def get_user(
-    user_id: int,
-    repo: UserRepository = Depends(get_user_repo),
-) -> UserResponse:
-    user = await repo.get_by_id(user_id)
-    if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
-    return UserResponse.model_validate(user)
 ```
 
 ### Generic Repository Base
@@ -718,6 +666,9 @@ engine = create_async_engine(
 
 ### Multiple Engines (Read Replicas)
 
+Inject the write or read factory the same way as the single-engine case (see
+[FastAPI Integration](#fastapi-integration) for the dependency form).
+
 ```python
 write_engine = create_async_engine(PRIMARY_DB_URL, pool_size=10)
 read_engine = create_async_engine(REPLICA_DB_URL, pool_size=30)
@@ -740,26 +691,31 @@ async def get_read_session() -> AsyncGenerator[AsyncSession, None]:
 
 ### Lazy Loading in Async Context
 
-Accessing an unloaded relationship on a detached object raises
-`MissingGreenlet`. Always use eager loading:
+Lazy loading an unloaded relationship through an `AsyncSession` raises
+`MissingGreenlet` (implicit IO without `await`); on an object whose session is closed
+(detached) it raises `DetachedInstanceError`, sync or async. Eager load what the caller
+needs:
 
 ```python
-# Wrong -- will raise MissingGreenlet
+# Wrong -- lazy load under asyncio
 user = await session.get(User, 1)
-await session.close()
-print(user.orders)  # MissingGreenlet error
+print(user.orders)  # MissingGreenlet
 
-# Correct -- eager load before closing
+# Correct -- eager load in the query
 stmt = select(User).options(selectinload(User.orders)).where(User.id == 1)
-result = await session.execute(stmt)
-user = result.scalar_one()
-print(user.orders)  # works
+user = (await session.execute(stmt)).scalar_one()
+print(user.orders)  # already loaded
 ```
 
-### Sharing Sessions Across Requests
+When a lazy load is intended, add `AsyncAttrs` to the declarative base
+(`class Base(AsyncAttrs, DeclarativeBase)`) and await the attribute:
+`orders = await user.awaitable_attrs.orders`.
 
-Never reuse a session between requests. Each request must get its own session
-via the dependency injection system.
+### Sharing Sessions Across Units of Work or Tasks
+
+Never reuse a session between requests, Celery tasks or jobs, and never pass one session
+to concurrent tasks (`asyncio.gather()`, thread pools). Open one per unit of work, and one
+per concurrent task.
 
 ### N+1 Queries
 
@@ -776,10 +732,10 @@ for user in users:
     print(user.orders)  # already loaded
 ```
 
-### expire_on_commit=True (Default)
+### expire_on_commit=True (Default) with AsyncSession
 
 With the default `expire_on_commit=True`, accessing attributes after commit
-triggers a lazy load, which fails in async:
+triggers a lazy load, which fails in async (sync sessions just emit a new SELECT):
 
 ```python
 # Wrong
@@ -792,4 +748,85 @@ async with session_factory() as session:
 
 # Correct
 session_factory = async_sessionmaker(engine, expire_on_commit=False)
+```
+
+## FastAPI Integration
+
+> **FastAPI only.** Everything above is framework-agnostic. This section is the FastAPI
+> wiring; the canonical session dependency, `DbSession`, and the test setup live in
+> [fastapi-patterns](../../fastapi-patterns/SKILL.md)
+> ([async-patterns.md](../../fastapi-patterns/references/async-patterns.md#asyncpg-with-sqlalchemy)).
+> Dependencies use `Annotated[T, Depends(...)]` only.
+
+### Request-Scoped Session
+
+```python
+from collections.abc import AsyncGenerator
+from typing import Annotated
+
+from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    async with async_session_factory() as session:
+        yield session
+
+
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+```
+
+FastAPI resolves the dependency once per request, so each request gets its own session,
+closed after the response. For routes that mostly write, the dependency can commit on
+success and roll back on error:
+
+```python
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    async with async_session_factory() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+```
+
+### Engine Disposal in lifespan
+
+```python
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await engine.dispose()
+
+
+app = FastAPI(lifespan=lifespan)
+```
+
+### Repository and Service Dependencies
+
+```python
+from typing import Annotated
+
+from fastapi import Depends, HTTPException
+
+
+async def get_user_repo(session: DbSession) -> UserRepository:
+    return UserRepository(session)
+
+
+UserRepo = Annotated[UserRepository, Depends(get_user_repo)]
+
+
+@app.get("/users/{user_id}")
+async def get_user(user_id: int, repo: UserRepo) -> UserResponse:
+    user = await repo.get_by_id(user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return UserResponse.model_validate(user)
 ```

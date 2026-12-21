@@ -52,7 +52,7 @@ Systematically evaluate the codebase against every item below. Report each viola
 
 ### 2. Dependency Injection
 
-- Confirm `Depends()` is used for database sessions, auth, config, and shared logic
+- Confirm database sessions, auth, config, and shared logic are injected as `Annotated[T, Depends(...)]` (reused through type aliases such as `DbSession`); flag the legacy default-value form `param: T = Depends(...)`
 - Check that dependencies have proper lifecycle management (generators with `yield` for cleanup)
 - Verify no global mutable state is used where a dependency should be
 - Ensure nested dependencies are composed correctly and do not cause redundant instantiation
@@ -65,10 +65,12 @@ Systematically evaluate the codebase against every item below. Report each viola
 - Check that `run_in_executor` or equivalent is used when async routes must call blocking libraries
 - Confirm `httpx.AsyncClient` or async drivers are used instead of `requests` in async routes
 - Flag any `asyncio.sleep(0)` hacks or manual event loop manipulation
+- Flag one `AsyncSession` passed to concurrent tasks (`asyncio.gather()`, `create_task`); SQLAlchemy requires one session per task
 
 ### 4. Error Handling
 
 - Verify `HTTPException` is raised with appropriate status codes and `detail` messages
+- Flag a lookup that finds nothing and returns 200 with `null` (or an empty object); a missing resource must raise 404
 - Check for custom exception handlers registered via `app.exception_handler()`
 - Ensure validation errors return 422 with clear field-level messages (Pydantic default)
 - Confirm no raw exceptions leak internal details (stack traces, DB errors) to clients
@@ -85,7 +87,7 @@ Systematically evaluate the codebase against every item below. Report each viola
 ### 6. Middleware and CORS
 
 - Verify `CORSMiddleware` is configured with explicit `allow_origins` (not `["*"]` in production)
-- Check that custom middleware uses `BaseHTTPMiddleware` or raw ASGI correctly
+- Flag custom middleware built on `BaseHTTPMiddleware` or `@app.middleware("http")`; it must be pure ASGI (`__call__(scope, receive, send)`), pass non-HTTP scopes through, and modify responses by wrapping `send` (Starlette: `BaseHTTPMiddleware` stops `contextvars` propagating)
 - Ensure middleware ordering is intentional (auth before business logic, logging outermost)
 - Confirm `TrustedHostMiddleware` restricts `Host` headers in production (and proxy headers are only trusted via explicit `--forwarded-allow-ips` / `proxy_headers` configuration)
 - Flag middleware that performs blocking I/O
@@ -125,7 +127,7 @@ Systematically evaluate the codebase against every item below. Report each viola
 
 ### 11. Session Lifecycle
 
-- Verify sessions are request-scoped via `Depends()` with a generator that yields and cleans up
+- Verify sessions are request-scoped via an `Annotated[AsyncSession, Depends(get_db)]` dependency whose generator yields and cleans up
 - Confirm `async_sessionmaker` is used with `expire_on_commit=False` for async contexts
 - Check that sessions are not stored in global variables, module-level singletons, or class attributes
 - Ensure `session.close()` happens in a `finally` block or via `async with` context manager
@@ -153,7 +155,7 @@ N+1 and indexes: owned by postgresql-reviewer.
 
 ### 15. Transaction Boundaries
 
-- Verify write operations call `session.commit()` explicitly (not relying on auto-commit)
+- Verify writes commit at an explicit boundary: `session.commit()`, a `session.begin()` block, or a commit-on-success session dependency
 - Check that multi-step writes are wrapped in a single transaction with rollback on failure
 - Ensure `session.rollback()` is called in exception handlers
 - Confirm read-only endpoints do not accidentally commit changes
@@ -175,7 +177,7 @@ Migrations: owned by migration-reviewer.
 
 - Verify `create_async_engine` is used with an async-compatible driver (`asyncpg`, `aiosqlite`)
 - Confirm `async_sessionmaker` creates sessions, not the sync `sessionmaker`
-- Check that the engine is disposed during application shutdown (lifespan event)
+- Check that the engine is disposed during application shutdown in the `lifespan` handler; flag the deprecated startup/shutdown event decorators
 - Ensure `NullPool` is used in test configurations to avoid connection leaks
 - Flag mixing sync and async session usage in the same application
 

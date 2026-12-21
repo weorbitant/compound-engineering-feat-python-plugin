@@ -606,6 +606,8 @@ geojson_dict = json.loads(result.geojson)
 ### FastAPI Integration
 
 ```python
+from typing import Annotated
+
 from fastapi import Depends, FastAPI
 from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKTElement
@@ -630,8 +632,8 @@ class StoreResponse(BaseModel):
 
 @app.get("/stores/nearby", response_model=list[StoreResponse])
 def get_nearby_stores(
-    params: NearbyRequest = Depends(),
-    db: Session = Depends(get_db),
+    params: Annotated[NearbyRequest, Depends()],
+    db: Annotated[Session, Depends(get_db)],
 ):
     ref = WKTElement(f"POINT({params.longitude} {params.latitude})", srid=4326)
     radius_m = params.radius_km * 1000

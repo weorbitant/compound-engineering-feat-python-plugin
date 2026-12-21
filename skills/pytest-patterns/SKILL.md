@@ -14,32 +14,33 @@ integration tests over excessive mocking.
 
 - **Plain test functions** -- Never use `TestCase` classes. Write standalone `test_` functions
 - **Fixtures for setup** -- Use fixtures for all test setup; shared fixtures go in `conftest.py`
-- **Run with poetry** -- Execute tests through the project's poetry-managed environment:
-  `poetry run pytest`
+- **Run through the project's runner** -- `<runner>` is `uv run` if `uv.lock` exists,
+  `poetry run` if `poetry.lock` exists or `pyproject.toml` has `[tool.poetry]`, and nothing
+  otherwise: `<runner> pytest`
 - **`| None` over `Optional`** -- Use modern union syntax in all test code
-- **100-character line limit** -- Applies to test files as well
+- **Line length from `[tool.ruff] line-length`** -- Test files follow the project's limit
 - **No docstrings unless necessary** -- Test function names should be self-explanatory
 
 ## Running Tests
 
 ```bash
 # Run all tests
-poetry run pytest
+<runner> pytest
 
 # Run with verbose output
-poetry run pytest -v
+<runner> pytest -v
 
 # Run a specific file
-poetry run pytest tests/test_orders.py
+<runner> pytest tests/test_orders.py
 
 # Run a specific test
-poetry run pytest tests/test_orders.py::test_create_order_with_valid_data
+<runner> pytest tests/test_orders.py::test_create_order_with_valid_data
 
 # Run tests matching a keyword
-poetry run pytest -k "order and not cancel"
+<runner> pytest -k "order and not cancel"
 
 # Run with coverage
-poetry run pytest --cov=src --cov-report=term-missing
+<runner> pytest --cov=src --cov-report=term-missing
 ```
 
 ## Key Patterns Overview
@@ -64,9 +65,14 @@ conditional returns or exceptions.
 
 ### Async Testing
 
-Use `pytest-asyncio` with `asyncio_mode = "auto"` in `pyproject.toml` to avoid decorating every
-async test. Use `@pytest_asyncio.fixture` for async fixtures. Test FastAPI with
-`httpx.AsyncClient` and `ASGITransport`.
+- **FastAPI / Starlette apps** -- Use AnyIO's pytest plugin: `@pytest.mark.anyio` with an
+  `anyio_backend` fixture returning `"asyncio"`, and
+  `httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://test")`. If
+  `pytest-asyncio` is also installed, keep it in strict mode (its default).
+- **Other asyncio code** -- Use `pytest-asyncio` 1.x. `asyncio_mode = "auto"` avoids marking
+  every test; set `asyncio_default_fixture_loop_scope` explicitly. The `event_loop` fixture
+  was removed in 1.0: use `loop_scope=` on `@pytest.mark.asyncio` /
+  `@pytest_asyncio.fixture` instead.
 
 ### Factory Boy
 
@@ -80,7 +86,7 @@ related models, `LazyAttribute` for computed fields, and `Trait` for common vari
 - [mocking.md](./references/mocking.md) -- unittest.mock, pytest-mock, patching strategies,
   spec-based mocks, external API mocking, Django/FastAPI test clients
 - [async-testing.md](./references/async-testing.md) -- pytest-asyncio, async fixtures, FastAPI
-  async testing, Celery task testing, WebSocket testing, anyio, event loop configuration
+  async testing with anyio, Celery task testing, WebSocket testing, loop scopes and factories
 
 ## When to Consult References
 

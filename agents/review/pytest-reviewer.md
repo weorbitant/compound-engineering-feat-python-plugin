@@ -133,9 +133,13 @@ When reviewing test code, systematically evaluate each of these areas:
 
 ### 9. Async Test Patterns
 
-- Configure `asyncio_mode = "auto"` in `pyproject.toml` to avoid decorating every async test
-- Use `@pytest_asyncio.fixture` for async fixtures, not `@pytest.fixture`
-- Test FastAPI endpoints with `httpx.AsyncClient` and `ASGITransport`
+- FastAPI / Starlette apps: async tests use AnyIO's plugin (`@pytest.mark.anyio`, an `anyio_backend` fixture returning `"asyncio"`, async fixtures as plain `@pytest.fixture`) and `httpx.AsyncClient(transport=ASGITransport(app=app), base_url=...)`
+- Flag `pytest-asyncio` in auto mode alongside anyio tests: auto mode claims every async test and fixture; it must stay in strict mode (its default)
+- Other asyncio code: `pytest-asyncio` 1.x, `asyncio_mode = "auto"` or `@pytest.mark.asyncio`, `@pytest_asyncio.fixture` for async fixtures in strict mode, `asyncio_default_fixture_loop_scope` set explicitly
+- :red_circle: FAIL: defining or requesting the `event_loop` fixture (removed in pytest-asyncio 1.0); use `loop_scope=` on the marker/fixture or `asyncio_default_test_loop_scope`
+- Flag a wider-scoped async fixture whose `loop_scope` is narrower than its `scope`, or a session-scoped engine used from tests running in a different loop
+- Flag overriding the `event_loop_policy` fixture on pytest-asyncio >= 1.4 (deprecated; use the `pytest_asyncio_loop_factories` hook)
+- Flag tests that need lifespan resources but use a bare `TestClient(app)` or `ASGITransport` without `with TestClient(app)` / `asgi_lifespan.LifespanManager`
 - Verify async error handling and cancellation behavior
 - :red_circle: FAIL: Using `asyncio.run()` inside a test function
 - :white_check_mark: PASS: `async def test_fetch_user_returns_profile(client):`
