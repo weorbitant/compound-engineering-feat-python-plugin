@@ -40,7 +40,7 @@ For monorepos, every command detects your services (`*/pyproject.toml`), scopes 
 
 ## Installation
 
-Requires the `superpowers` plugin **v7.0.0 or later** (process primitives). The session-start check warns if it is missing or older:
+Requires the `superpowers` plugin **v7.1.0 or later** (process primitives). The session-start check warns if it is missing or older:
 
 ```
 /plugin marketplace add anthropics/claude-plugins-official
@@ -50,7 +50,7 @@ Requires the `superpowers` plugin **v7.0.0 or later** (process primitives). The 
 Then add this repo as a marketplace and install:
 
 ```
-/plugin marketplace add weorbitant/compound-engineering-feat-python-plugin
+/plugin marketplace add weorbitant/py-micro-superpowers
 /plugin install py-micro-superpowers@py-micro-superpowers
 ```
 
@@ -223,7 +223,13 @@ Skills provide domain knowledge that agents and workflows load on demand — ref
 |--------|-------------|-------|
 | `context7` | Framework documentation lookup | `resolve-library-id`, `query-docs` |
 
-Supports 100+ frameworks including Django, FastAPI, SQLAlchemy, Celery, and more. Starts automatically when the plugin is enabled. If it doesn't, add it manually to `.claude/settings.json`:
+Supports 100+ frameworks including Django, FastAPI, SQLAlchemy, Celery, and more. Starts automatically when the plugin is enabled. If it doesn't, add it manually:
+
+```bash
+claude mcp add --transport http context7 https://mcp.context7.com/mcp
+```
+
+Or add it to a project `.mcp.json`:
 
 ```json
 {
@@ -331,7 +337,7 @@ Contributions are welcome. The plugin is open source under the MIT license.
 3. Run `./scripts/validate.sh` and the plugin against itself (`/workflows:review`) before opening a PR
 4. Open a PR against `main` — include a short rationale and any relevant plan/spec docs
 
-Issues, ideas, and discussion: [GitHub Issues](https://github.com/weorbitant/compound-engineering-feat-python-plugin/issues).
+Issues, ideas, and discussion: [GitHub Issues](https://github.com/weorbitant/py-micro-superpowers/issues).
 
 ## License
 

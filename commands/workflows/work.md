@@ -183,7 +183,7 @@ gh pr create --title "<type>: <Description>" --body "$(cat <<'EOF'
 
 ---
 
-[![Compound Engineered](https://img.shields.io/badge/Compound-Engineered-6366f1)](https://github.com/weorbitant/compound-engineering-feat-python-plugin) 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF
 )"
 ```

@@ -101,7 +101,7 @@ Use the GitHub CLI to create the issue:
 
 ```bash
 gh issue create \
-  --repo weorbitant/compound-engineering-feat-python-plugin \
+  --repo weorbitant/py-micro-superpowers \
   --title "[py-micro-superpowers] Bug: [Brief description]" \
   --body "[Formatted bug report from Step 3]" \
   --label "bug"
@@ -110,7 +110,7 @@ gh issue create \
 **Note:** If labels don't exist, create without labels:
 ```bash
 gh issue create \
-  --repo weorbitant/compound-engineering-feat-python-plugin \
+  --repo weorbitant/py-micro-superpowers \
   --title "[py-micro-superpowers] Bug: [Brief description]" \
   --body "[Formatted bug report]"
 ```
@@ -127,7 +127,7 @@ After the issue is created:
 ```
 ✅ Bug report submitted successfully!
 
-Issue: https://github.com/BaronVonSario/compound-engineering-feat-python/issues/[NUMBER]
+Issue: https://github.com/weorbitant/py-micro-superpowers/issues/[NUMBER]
 Title: [py-micro-superpowers] Bug: [description]
 
 Thank you for helping improve the py-micro-superpowers plugin!
