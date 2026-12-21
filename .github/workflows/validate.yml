@@ -15,6 +15,24 @@ jobs:
           python-version: "3.12"
       - name: Structural validation
         run: bash scripts/validate.sh
+      - name: Shellcheck (errors only)
+        run: shellcheck --severity=error scripts/*.sh scripts/tests/*.sh
+
+  mod:
+    name: mod (experimental, non-blocking until it passes once on CI)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install Claude Code
+        run: npm i -g @anthropic-ai/claude-code
+      - name: Validate plugin
+        run: claude plugin validate .
+      - name: Test services-pane mod
+        run: claude plugin test mods/services-pane
 
   example:
     runs-on: ubuntu-latest
