@@ -25,7 +25,7 @@ One block per finding:
 - Report only findings with confidence high or medium. Drop anything weaker.
 - Category values: correctness, security, data-integrity, migration, performance, n-plus-one, concurrency, async, error-handling, typing, testing, api-contract, architecture, simplicity, style, docs, other. Pick from this list only; use `other` if nothing fits.
 - The merge key is `Where` + `Category`.
-- Use one `path:line` per finding; split multi-location issues.
+- Use one `path:line` per finding; split independent issues. When one issue spans several locations, list the primary location first in `Where:` (extra locations go in `Issue`).
 
 ## After the findings
 
@@ -36,6 +36,15 @@ One block per finding:
 ## Out of scope
 - <issue> → <owner agent>
 ```
+
+Name the owner by its bare roster name (e.g. `postgresql-reviewer`), except mechanical style, which is owned by `ruff` (not an agent). Ownership table:
+
+| Topic | Owner |
+|---|---|
+| Migrations (safety, backfills, schema drift, deploy order) | `migration-reviewer` |
+| N+1 queries and indexes | `postgresql-reviewer` |
+| Secrets and settings | `security-sentinel` |
+| Mechanical style (formatting, import order, lint) | `ruff` |
 
 Both headings are always present. Write `- None` under a list with no entries; no other empty form.
 

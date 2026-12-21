@@ -1,14 +1,14 @@
 ---
 name: workflows:review
-description: Multi-agent Python code review that dispatches the project's Python reviewer roster in parallel plus superpowers' baseline reviewer, then merges findings into todos
-argument-hint: "[PR number, GitHub URL, branch name, or empty for current branch] [--services svc-a,svc-b] [--no-todos] [--non-interactive]"
+description: Multi-agent Python code review that dispatches the project's Python reviewer roster in parallel plus superpowers' baseline reviewer, then merges findings into one report (todo files with --todos)
+argument-hint: "[PR number, GitHub URL, branch name, or empty for current branch] [--services svc-a,svc-b] [--non-interactive] [--todos]"
 ---
 
 # Review (Python)
 
-This command loads the Python reviewer roster from `py-micro-superpowers.local.md`, adds conditional migration agents, and dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer. It then merges every agent's findings into one prioritized list.
+This command loads the Python reviewer roster from `py-micro-superpowers.local.md`, adds conditional migration agents, and dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer. It then merges every agent's findings into one prioritized list, written inline in the final report.
 
-**Arguments:** `--services svc-a,svc-b` scopes the review to those services and skips the service prompt (forwarded to `microservice-focus`). `--no-todos` prints findings inline instead of writing todo files (Step 8). `--non-interactive` turns on pipeline mode.
+**Arguments:** `--services svc-a,svc-b` scopes the review to those services and skips the service prompt (forwarded to `microservice-focus`). Findings are reported inline by default; `--todos` also writes them as todo files via `file-todos` (Step 8). `--no-todos` (the 4.4.0 flag) is accepted and ignored, because inline is now the default. `--non-interactive` turns on pipeline mode.
 
 **Pipeline mode** is on only when `--non-interactive` is in `$ARGUMENTS` (`--services` alone does not turn it on). In pipeline mode, never call `AskUserQuestion`.
 
@@ -20,11 +20,7 @@ If empty, default to the current branch's diff against the project default branc
 
 ## Prerequisites
 
-The baseline reviewer's prompt comes from superpowers (7.1.0 or later). If the `superpowers:requesting-code-review` skill is not available, halt and instruct the user:
-
-> "This command requires the `superpowers` plugin. Install it with:
-> `/plugin marketplace add anthropics/claude-plugins-official`
-> `/plugin install superpowers@claude-plugins-official`"
+The baseline reviewer's prompt comes from the installed superpowers plugin (7.1.0 or later); Step 7 reads it by path. If it is not installed, the review still runs and skips the baseline (never fail the review for it).
 
 ## Step 1: Determine target & checkout
 
@@ -62,7 +58,7 @@ If no settings file exists:
 Clean the roster in memory; never edit the `local.md`:
 - Drop `python-lint` if present, printing `Skipping python-lint (no longer a review agent; see CHANGELOG 4.4.0)`.
 - Map 4.x names through the agent rows of `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` ("Applying this table"): renamed names are replaced and deduplicated, so two old names for `migration-reviewer` dispatch it once (`Roster: <old> → <new> (renamed in 5.0.0)`); removed names are dropped (`Roster: <old> skipped (removed in 5.0.0)`).
-- Resolve each bare roster name to a `subagent_type`. A plugin agent lives at `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` (`<dir>` is `review`, `research`, `design` or `workflow`) and is dispatched as `py-micro-superpowers:<dir>:<name>` (e.g. `python-quality-reviewer` → `py-micro-superpowers:review:python-quality-reviewer`). A project agent lives at `.claude/agents/<name>.md` and is dispatched as `<name>`. Drop any name matching neither, printing a one-line warning. The flat form `py-micro-superpowers:<name>` does not exist and fails with "Agent type not found".
+- Resolve each bare roster name to a `subagent_type`. A plugin agent lives at `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` (`<dir>` is `review`, `research` or `workflow`) and is dispatched as `py-micro-superpowers:<dir>:<name>` (e.g. `python-quality-reviewer` → `py-micro-superpowers:review:python-quality-reviewer`). A project agent lives at `.claude/agents/<name>.md` and is dispatched as `<name>`. Drop any name matching neither, printing a one-line warning. The flat form `py-micro-superpowers:<name>` does not exist and fails with "Agent type not found".
 
 ## Step 4: Load Project Workflow Skills
 
@@ -98,41 +94,48 @@ These are living pipeline artifacts. Do not create todos for their removal.
 
 1. **Diff range.** PR: `BASE_SHA=$(git merge-base origin/<baseRefName> HEAD)` after checkout, `HEAD_SHA=$(git rev-parse HEAD)`. Branch: `BASE_SHA=$(git merge-base origin/<default-branch> HEAD)`, `HEAD_SHA=$(git rev-parse HEAD)`. Review `BASE_SHA...HEAD_SHA`.
 2. **Contract.** Read `${CLAUDE_PLUGIN_ROOT}/skills/review-contract/SKILL.md` and keep its body (below the frontmatter).
-3. **Baseline template.** Load the `superpowers:requesting-code-review` skill only to learn its base directory (printed when it loads); do not follow its own dispatch steps. Read `code-reviewer.md` from that directory and take the prompt inside its code block.
+3. **Baseline template.** Do not load the `superpowers:requesting-code-review` skill. Find upstream's template directly:
+
+   ```bash
+   ls -d "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/cache/*/superpowers/*/skills/requesting-code-review/code-reviewer.md 2>/dev/null | sort -V | tail -1
+   ```
+
+   Read that file (the highest installed version) and take the prompt inside its code block. If nothing matches or the file has no code block, skip the baseline reviewer and print one line: `Baseline reviewer skipped (superpowers code-reviewer.md not found)`. Continue with the rest of the review.
 4. **Dispatch, in one message**, all of the following Agent calls in parallel:
    - One per roster agent from Step 3, the conditional agent from Step 5 (once), and the always-on `code-simplicity-reviewer` (once, even if already in the roster). Use the `subagent_type` resolved by the Step 3 rule: `py-micro-superpowers:<dir>:<agent>` for plugin agents (the always-on agent is `py-micro-superpowers:review:code-simplicity-reviewer`; the conditional agent is `py-micro-superpowers:review:migration-reviewer`), `<agent>` for project agents. Each prompt contains:
      - the review target and diff range (`git diff BASE_SHA...HEAD_SHA`);
      - the `<focus_context>` block from Step 2 (when built);
      - the protected-artifacts rule from Step 6;
      - the contract body, introduced by "Output: follow this contract exactly."
-   - One `general-purpose` baseline reviewer whose prompt is the upstream template with its placeholders filled:
+   - Unless skipped in item 3, one `general-purpose` baseline reviewer whose prompt is the upstream template with its placeholders filled:
      - `[DESCRIPTION]`: PR title and body, or the branch name;
      - `[PLAN_OR_REQUIREMENTS]`: the plan path if one was given, else `none`;
      - `[BASE_SHA]`, `[HEAD_SHA]`: from item 1.
 
      Append the `<focus_context>` block when built.
 
-**Doc targets** (a `.md` plan or spec): there is no diff range. Dispatch only `py-micro-superpowers:review:architecture-strategist` plus the stack reviewers from the roster (`django-*`, `fastapi-reviewer`, `postgresql-reviewer`, `postgis-reviewer`, resolved by the Step 3 rule) whose stack the doc names. Point each at the doc path instead of a diff. Skip `code-simplicity-reviewer` and the baseline reviewer.
+**Doc targets** (a `.md` plan or spec): there is no diff range. Dispatch only `py-micro-superpowers:review:architecture-strategist` plus the stack reviewers from the roster (`django-*`, `fastapi-reviewer`, `postgresql-reviewer`, `postgis-reviewer`, resolved by the Step 3 rule) whose stack the doc names. Also dispatch each project-local agent (`.claude/agents/<name>.md`) from the roster whose stack the doc names, as `<name>`. Point each at the doc path instead of a diff. Skip `code-simplicity-reviewer` and the baseline reviewer.
 
-## Step 8: Merge & Todos
+## Step 8: Merge & Report
 
 1. **Collect** every agent's findings. Set aside `migration-reviewer`'s `## Go/No-Go` section unchanged; it is not a finding and is not merged, deduped or filed as a todo.
-2. **Map severity to priority.** Contract agents: Critical → P1, Important → P2, Minor → P3. Baseline reviewer: Critical → P1, Important → P2, anything else → P3.
-3. **Dedupe.** Findings with the same `path:line` and the same category, or obviously the same issue, merge into one. Keep the highest priority and list every reporting agent.
+2. **Map severity to priority.** Contract agents: Critical → P1, Important → P2, Minor → P3. Baseline reviewer: Critical → P1, Important → P2, anything else → P3. Baseline findings get Category `other` unless one of the contract categories plainly fits. The baseline's Strengths and Assessment are not findings: summarize them in a short "Baseline verdict" paragraph in the Output.
+3. **Dedupe.** Findings with the same `path:line` and the same category, or obviously the same issue, merge into one. A baseline finding whose file range overlaps a contract finding's `Where` merges into it. A multi-location finding lists its primary location first in `Where:`. Keep the highest priority and list every reporting agent.
 4. **Drop** findings on protected artifacts (Step 6).
-5. **Declined to judge.** Gather every agent's "Declined to judge" entries (skip `- None`) into one list. Do not file these as P1/P2/P3 todos. Present them to the user as a separate list and ask which ones to treat as findings; file todos only for those. In pipeline mode, list them in the Output without asking and file none.
+5. **Declined to judge.** Gather every agent's "Declined to judge" entries (skip `- None`) into one list. Do not report these as P1/P2/P3 findings. Present them to the user as a separate list and ask which ones to treat as findings; with `--todos`, file todos only for those. In pipeline mode, list them in the Output without asking and file none.
 6. **Out of scope** entries are context only; mention them in the Output if no in-scope agent covered them.
 
-Then, **by default**, use the `file-todos` skill to create one todo file per merged finding under `todos/`, using the standard naming `{issue_id}-pending-{priority}-{description}.md`.
+By default, write findings inline in the final report as a categorized list (P1/P2/P3), without writing files.
 
-**Exception** — if the user invoked the command with `--no-todos`, or if the user explicitly requested an inline summary during the conversation, surface findings as a categorized list (P1/P2/P3) without writing files.
+With `--todos`, also use the `file-todos` skill to create one todo file per merged finding under `todos/`, using the standard naming `{issue_id}-pending-{priority}-{description}.md`. Never write todo files in pipeline mode unless `--todos` is present.
 
 ## Output
 
 Summarize:
 - PR/branch reviewed.
-- Number of P1/P2/P3 findings.
+- Number of P1/P2/P3 findings, and the findings themselves (P1/P2/P3 list).
+- **Baseline verdict** (when the baseline ran): a short paragraph.
 - **Go/No-Go** (only when `migration-reviewer` ran): its `## Go/No-Go` section verbatim under its own heading, including any `Deploy order:` line.
 - "Declined to judge" items awaiting the user's decision (if any).
-- Path to todos/ (if file-todos was used).
+- Path to todos/ (only with `--todos`).
 - Next-step recommendation (e.g., "Address P1 findings before merging").
