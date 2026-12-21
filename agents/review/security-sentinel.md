@@ -36,7 +36,7 @@ Your mission is to perform comprehensive security audits with laser focus on fin
 
 ## Core Security Scanning Protocol
 
-Run these scans and verify each hit by reading the code. Categories cite the OWASP Top 10 2025. `<runner>` is `uv run` if `uv.lock` exists, `poetry run` if `poetry.lock` exists or `pyproject.toml` has `[tool.poetry]`, nothing otherwise.
+Run these scans and verify each hit by reading the code. Categories cite the OWASP Top 10 2025. `<runner>` follows the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection"): walk up from the directory being scanned to the repo root, and the first directory with `uv.lock` → `uv run`, or with `poetry.lock` or `[tool.poetry]` in its `pyproject.toml` → `poetry run`; no match → nothing. uv workspace members share the root `uv.lock`, so the `uv.lock` audit branch below applies to them too.
 
 1. **Static security lint (ruff `S` rules)**
    - Run `<runner> ruff check --select S .` (flake8-bandit rules; `uvx ruff check --select S .` if ruff is not a project dependency)
