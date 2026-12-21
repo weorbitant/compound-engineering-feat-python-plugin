@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dependency check reads `installed_plugins.json`, requires superpowers 7.1.0 and warns via `systemMessage`; optional-tool warnings are dropped.
 - `/deepen-plan` keeps research inside tasks, scopes discovery and respects `CLAUDE_CONFIG_DIR`.
 - `/reproduce-bug` and `/triage` fixes; stale tool names and agent references replaced; `/report-bug` and `best-practices-researcher` config paths.
+- Plugin agents are dispatched by their namespaced name (`py-micro-superpowers:review:<name>`, `:research:`, `:design:`, `:workflow:`); roster entries stay bare names.
 
 ### Upgrade notes
 - Requires superpowers 7.1.0, which is published in `obra/superpowers-marketplace` (the official marketplace may still serve 7.0.x). Uninstall `superpowers@claude-plugins-official`, then `/plugin marketplace add obra/superpowers-marketplace` and `/plugin install superpowers@superpowers-marketplace`.

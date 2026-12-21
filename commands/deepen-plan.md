@@ -186,7 +186,7 @@ find .claude/agents -name "*.md" 2>/dev/null
 
 Do not crawl other installed plugins. `agents/workflow/*` are orchestrators, not reviewers: skip them.
 
-Plugin agents are addressed flat as `py-micro-superpowers:<agent-name>` (no subfolder segment), e.g. `py-micro-superpowers:security-sentinel`.
+Plugin agents are dispatched by their namespaced name `py-micro-superpowers:<dir>:<agent-name>`, where `<dir>` is the subfolder the file was found in, e.g. `agents/review/security-sentinel.md` → `py-micro-superpowers:review:security-sentinel`. Project agents from `.claude/agents/<name>.md` are dispatched as `<name>`.
 
 **Step 2: Read each agent's description** (the first lines of its file) to see what it reviews.
 
@@ -195,12 +195,12 @@ Plugin agents are addressed flat as `py-micro-superpowers:<agent-name>` (no subf
 Match agents to the plan's Tech Stack and task content (e.g. `fastapi-reviewer` for FastAPI tasks, `migration-reviewer` for schema changes; the cross-cutting `architecture-strategist`, `security-sentinel`, `performance-oracle` and `code-simplicity-reviewer` usually apply). Launch all selected agents in a SINGLE message with multiple Agent tool calls:
 
 ```
-Task py-micro-superpowers:[agent-name]: "Review this plan using your expertise. Apply all your checks and patterns. Plan content: [full plan content]
+Agent py-micro-superpowers:[dir]:[agent-name]: "Review this plan using your expertise. Apply all your checks and patterns. Plan content: [full plan content]
 
 <focus_context>[from microservice-focus, multi-service plans only]</focus_context>"
 ```
 
-**Step 4: Also run research agents** (`best-practices-researcher`, `git-history-analyzer`, `repo-research-analyst`) for relevant plan tasks, with the same `<focus_context>` block.
+**Step 4: Also run research agents** (`py-micro-superpowers:research:best-practices-researcher`, `py-micro-superpowers:research:git-history-analyzer`, `py-micro-superpowers:research:repo-research-analyst`) for relevant plan tasks, with the same `<focus_context>` block.
 
 ### 5. Wait for ALL Agents and Synthesize Everything
 

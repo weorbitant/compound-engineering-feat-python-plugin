@@ -15,8 +15,8 @@ Before reproducing anything, invoke the `superpowers:systematic-debugging` skill
 
 Run the following research agents in parallel (Agent tool) to investigate the bug:
 
-1. Agent `py-micro-superpowers:repo-research-analyst` (issue_description)
-2. Agent `py-micro-superpowers:git-history-analyzer` (issue_description)
+1. Agent `py-micro-superpowers:research:repo-research-analyst` (issue_description)
+2. Agent `py-micro-superpowers:research:git-history-analyzer` (issue_description)
 
 Include the `<focus_context>` block (from the `microservice-focus` skill) in each spawned agent's prompt so the agents stay scoped to the relevant service(s).
 

@@ -42,6 +42,12 @@ skills/
 └── <name>/SKILL.md   # One directory per skill
 ```
 
+## Agent Dispatch Names
+
+Claude Code namespaces plugin agents by their subdirectory under `agents/`, so `agents/<dir>/<name>.md` is dispatched as `subagent_type: "py-micro-superpowers:<dir>:<name>"` (e.g. `py-micro-superpowers:review:python-quality-reviewer`). The flat `py-micro-superpowers:<name>` form fails with "Agent type not found". Skills stay flat: `py-micro-superpowers:<skill>` for `skills/<skill>/SKILL.md`.
+
+Roster entries (`review_agents` in `py-micro-superpowers.local.md`, setup defaults) stay bare names. Commands resolve them: `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` → `py-micro-superpowers:<dir>:<name>`; project `.claude/agents/<name>.md` → `<name>`. `scripts/validate.sh` check 16 fails on flat agent refs.
+
 ## Command Naming Convention
 
 **Workflow commands** use `workflows:` prefix to avoid collisions with built-in commands:

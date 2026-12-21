@@ -23,9 +23,9 @@ Spawn a pr-comment-resolver agent for each unresolved item in parallel.
 
 So if there are 3 comments, it will spawn 3 pr-comment-resolver agents in parallel. like this
 
-1. Agent `py-micro-superpowers:pr-comment-resolver` (comment1)
-2. Agent `py-micro-superpowers:pr-comment-resolver` (comment2)
-3. Agent `py-micro-superpowers:pr-comment-resolver` (comment3)
+1. Agent `py-micro-superpowers:workflow:pr-comment-resolver` (comment1)
+2. Agent `py-micro-superpowers:workflow:pr-comment-resolver` (comment2)
+3. Agent `py-micro-superpowers:workflow:pr-comment-resolver` (comment3)
 
 Always run all in parallel subagents for each item. Include the `<focus_context>` block (from the `microservice-focus` skill) in each prompt. Each resolver subagent applies `superpowers:receiving-code-review` before changing any code.
 

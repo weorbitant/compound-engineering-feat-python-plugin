@@ -107,7 +107,7 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
         exists, `poetry run` if `poetry.lock` exists or `pyproject.toml` has `[tool.poetry]`,
         and nothing otherwise.
         → If tests fail: read failures, fix the code, re-run from (a). Do NOT proceed.
-     b. Run linting via the python-lint agent (ruff + mypy).
+     b. Run linting via the `py-micro-superpowers:workflow:python-lint` agent (ruff + mypy).
         → If linting fails: fix issues, re-run from (a) — lint fixes can break tests.
      c. Run pre-commit hooks on all staged files (`pre-commit run --all-files` or
         `git stash && git stash pop` to trigger the install).
@@ -116,7 +116,7 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
 
    Do not skip this cycle. Every fix can introduce new failures — always re-run from the top.
 
-2. **Optional Reviewer Agents** — for risky or large changes, read `review_agents` from `py-micro-superpowers.local.md`. If present, clean and resolve the roster with the same rules as `/workflows:review` Step 3 (skip `python-lint` and `agent-native-reviewer` with a note, resolve plugin agents vs project `.claude/agents/` agents, warn on and drop unknown names), then dispatch each with the Agent tool, in parallel in one message, with the `<focus_context>` block when built. Present findings; address critical ones before proceeding.
+2. **Optional Reviewer Agents** — for risky or large changes, read `review_agents` from `py-micro-superpowers.local.md`. If present, clean and resolve the roster with the same rules as `/workflows:review` Step 3 (skip `python-lint` and `agent-native-reviewer` with a note, resolve plugin agents to `py-micro-superpowers:<dir>:<name>` from `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` and project `.claude/agents/<name>.md` agents to `<name>`, warn on and drop unknown names), then dispatch each with the Agent tool using that `subagent_type`, in parallel in one message, with the `<focus_context>` block when built. Present findings; address critical ones before proceeding.
 
 3. **Final Validation Checklist** — all must be true:
    - [ ] Every executor final message reports all tasks complete and no open Critical/Important findings

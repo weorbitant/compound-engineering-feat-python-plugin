@@ -199,12 +199,13 @@ for f in agents/review/*.md agents/research/*.md; do
   esac
 done
 
-# 15. Stale tool names / agent refs must not appear in commands, agents, skills
-stale=$(grep -rnE 'TodoWrite|MultiEdit|Task tool|py-micro-superpowers:research:' commands agents skills || true)
-[ -z "$stale" ] || err "stale tool names or agent refs (use Agent, Edit, task list, py-micro-superpowers:<agent>):
+# 15. Stale tool names must not appear in commands, agents, skills
+stale=$(grep -rnE 'TodoWrite|MultiEdit|Task tool' commands agents skills || true)
+[ -z "$stale" ] || err "stale tool names (use Agent, Edit, task list):
 $stale"
 
-# 16. Reference integrity: slash commands, superpowers:<skill>, py-micro-superpowers:<x> must exist
+# 16. Reference integrity: slash commands, superpowers:<skill>, py-micro-superpowers:<skill>
+#     and py-micro-superpowers:<dir>:<agent> must exist; flat agent refs fail
 python3 - <<'PY' || fail=1
 import glob, os, re, sys
 SP = {"brainstorming","diagnosing-superpowers","dispatching-parallel-agents","executing-plans",
@@ -214,11 +215,14 @@ SP = {"brainstorming","diagnosing-superpowers","dispatching-parallel-agents","ex
       "writing-plans","writing-skills"}
 BUILTIN = {"plugin","model","setup","services","code-review","simplify","init","clear","config"}
 skills = {os.path.basename(os.path.dirname(f)) for f in glob.glob("skills/*/SKILL.md")}
-agents = {os.path.basename(f)[:-3] for f in glob.glob("agents/**/*.md", recursive=True)}
+agents = {}  # name -> dir, from agents/<dir>/<name>.md
+for f in glob.glob("agents/*/*.md"):
+    agents[os.path.basename(f)[:-3]] = os.path.basename(os.path.dirname(f))
+agent_refs = {f"{d}:{n}" for n, d in agents.items()}
 cmds = set()
 for f in glob.glob("commands/**/*.md", recursive=True):
     cmds.add(os.path.basename(f)[:-3])
-    m = re.search(r"^name:\s*(\S+)", open(f).read(), re.M)
+    m = re.search(r"^name:\s*(\S+)", open(f, encoding="utf-8").read(), re.M)
     if m: cmds.add(m.group(1).strip("\"'"))
 valid_slash = cmds | skills | BUILTIN
 files = glob.glob("commands/**/*.md", recursive=True) + glob.glob("agents/**/*.md", recursive=True) \
@@ -229,7 +233,7 @@ def fail(f, n, msg):
     bad = True
     print(f"FAIL: {f}:{n}: {msg}", file=sys.stderr)
 for f in sorted(files):
-    for n, line in enumerate(open(f), 1):
+    for n, line in enumerate(open(f, encoding="utf-8"), 1):
         # table rows outside README list routes/examples, not invocations
         if f == "README.md" or not line.lstrip().startswith("|"):
             for m in re.finditer(r"`/([A-Za-z][\w:-]*)(?:\s[^`]*)?`", line):
@@ -238,9 +242,18 @@ for f in sorted(files):
         for m in re.finditer(r"(?<![\w-])superpowers:([a-z][a-z0-9-]*)", line):
             if m.group(1) not in SP:
                 fail(f, n, f"unknown superpowers skill superpowers:{m.group(1)}")
-        for m in re.finditer(r"py-micro-superpowers:([a-z][a-z0-9-]*)", line):
-            if m.group(1) not in agents | skills:
-                fail(f, n, f"unknown plugin ref py-micro-superpowers:{m.group(1)}")
+        for m in re.finditer(r"py-micro-superpowers:([a-z][a-z0-9-]*)(?::([a-z][a-z0-9-]*))?", line):
+            head, tail = m.group(1), m.group(2)
+            if tail:
+                if f"{head}:{tail}" not in agent_refs:
+                    fail(f, n, f"unknown plugin agent py-micro-superpowers:{head}:{tail} (no agents/{head}/{tail}.md)")
+            elif head in skills:
+                pass
+            elif head in agents:
+                fail(f, n, f"flat agent ref py-micro-superpowers:{head} is not a valid subagent_type; "
+                           f"use py-micro-superpowers:{agents[head]}:{head}")
+            else:
+                fail(f, n, f"unknown plugin ref py-micro-superpowers:{head}")
 sys.exit(1 if bad else 0)
 PY
 

@@ -61,7 +61,7 @@ If no settings file exists:
 
 Clean the roster in memory; never edit the `local.md`:
 - Drop `python-lint` and `agent-native-reviewer` if present, printing one line each: `Skipping <name> (no longer a review agent; see CHANGELOG 4.4.0)`.
-- Resolve each name: a plugin agent (`${CLAUDE_PLUGIN_ROOT}/agents/*/<name>.md`, dispatched as `py-micro-superpowers:<name>`) or a project agent (`.claude/agents/<name>.md`, dispatched with `subagent_type: "<name>"`). Drop any name matching neither, printing a one-line warning.
+- Resolve each bare roster name to a `subagent_type`. A plugin agent lives at `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` (`<dir>` is `review`, `research`, `design` or `workflow`) and is dispatched as `py-micro-superpowers:<dir>:<name>` (e.g. `python-quality-reviewer` → `py-micro-superpowers:review:python-quality-reviewer`). A project agent lives at `.claude/agents/<name>.md` and is dispatched as `<name>`. Drop any name matching neither, printing a one-line warning. The flat form `py-micro-superpowers:<name>` does not exist and fails with "Agent type not found".
 
 ## Step 4: Load Project Workflow Skills
 
@@ -79,8 +79,8 @@ Some agents only run when the PR matches specific criteria:
 - Title/body mentioning: migration, backfill, data transformation, ID mapping
 
 If matched, add to the agent roster:
-- `migration-reviewer` — migration safety, data-migration validation, schema-drift detection
-- `deployment-verification-agent` — deployment-risk findings in the `review-contract` format (findings only in 4.4.0; the Go/No-Go checklist returns in 5.0.0)
+- `migration-reviewer` (`py-micro-superpowers:review:migration-reviewer`) — migration safety, data-migration validation, schema-drift detection
+- `deployment-verification-agent` (`py-micro-superpowers:review:deployment-verification-agent`) — deployment-risk findings in the `review-contract` format (findings only in 4.4.0; the Go/No-Go checklist returns in 5.0.0)
 
 ## Step 6: Protected Artifacts
 
@@ -101,7 +101,7 @@ These are living pipeline artifacts. Do not create todos for their removal.
 2. **Contract.** Read `${CLAUDE_PLUGIN_ROOT}/skills/review-contract/SKILL.md` and keep its body (below the frontmatter).
 3. **Baseline template.** Load the `superpowers:requesting-code-review` skill only to learn its base directory (printed when it loads); do not follow its own dispatch steps. Read `code-reviewer.md` from that directory and take the prompt inside its code block.
 4. **Dispatch, in one message**, all of the following Agent calls in parallel:
-   - One per roster agent from Step 3, one per conditional agent from Step 5, and the always-on `code-simplicity-reviewer` (once, even if already in the roster). Use `subagent_type: "py-micro-superpowers:<agent>"` for plugin agents and `subagent_type: "<agent>"` for project agents resolved in Step 3. Each prompt contains:
+   - One per roster agent from Step 3, one per conditional agent from Step 5, and the always-on `code-simplicity-reviewer` (once, even if already in the roster). Use the `subagent_type` resolved by the Step 3 rule: `py-micro-superpowers:<dir>:<agent>` for plugin agents (the always-on agent is `py-micro-superpowers:review:code-simplicity-reviewer`; the conditional agents are `py-micro-superpowers:review:migration-reviewer` and `py-micro-superpowers:review:deployment-verification-agent`), `<agent>` for project agents. Each prompt contains:
      - the review target and diff range (`git diff BASE_SHA...HEAD_SHA`);
      - the `<focus_context>` block from Step 2 (when built);
      - the protected-artifacts rule from Step 6;
@@ -113,7 +113,7 @@ These are living pipeline artifacts. Do not create todos for their removal.
 
      Append the `<focus_context>` block when built.
 
-**Doc targets** (a `.md` plan or spec): there is no diff range. Dispatch only `architecture-strategist` plus the stack reviewers from the roster (`django-*`, `fastapi-reviewer`, `postgresql-reviewer`, `postgis-reviewer`) whose stack the doc names. Point each at the doc path instead of a diff. Skip `code-simplicity-reviewer` and the baseline reviewer.
+**Doc targets** (a `.md` plan or spec): there is no diff range. Dispatch only `py-micro-superpowers:review:architecture-strategist` plus the stack reviewers from the roster (`django-*`, `fastapi-reviewer`, `postgresql-reviewer`, `postgis-reviewer`, resolved by the Step 3 rule) whose stack the doc names. Point each at the doc path instead of a diff. Skip `code-simplicity-reviewer` and the baseline reviewer.
 
 ## Step 8: Merge & Todos
 
