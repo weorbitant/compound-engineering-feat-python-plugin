@@ -63,7 +63,7 @@ done < <(find skills -path '*/scripts/*.py' -not -path '*__pycache__*')
 # The first name is assembled at runtime so the guard itself never contains it.
 stale="$(printf '%s%s' 'hola' 'fly')|orchestrating-swarms|learnings-researcher|kieran-claude|compound-engineering-feat-python-plugin|BaronVonSario/compound-engineering-feat-python"
 if grep -rIinE "$stale" --include='*.md' --include='*.sh' --include='*.py' --include='*.json' \
-    agents commands skills scripts .claude-plugin CLAUDE.md README.md 2>/dev/null | grep -v 'scripts/validate.sh'; then
+    agents commands skills scripts examples .claude-plugin CLAUDE.md README.md 2>/dev/null | grep -v 'scripts/validate.sh'; then
   err "stale references found (see above)"
 fi
 
@@ -109,26 +109,26 @@ mp = json.load(open(".claude-plugin/marketplace.json"))
 entries = {p["name"]: p for p in mp["plugins"]}
 root = entries.get(json.load(open(".claude-plugin/plugin.json"))["name"])
 if not root:
-    bad.append("marketplace.json has no root plugin entry")
+    bad.append("marketplace.json has no root plugin entry matching plugin.json name")
 elif root.get("version") != pv:
-    bad.append(f"marketplace.json root version {root.get('version')} != plugin.json {pv}")
+    bad.append(f"marketplace.json root version {root.get('version')} != plugin.json version {pv}")
 readme = open("README.md").read()
 m = re.search(r"version-(\d+\.\d+\.\d+)-", readme)
 if not m or m.group(1) != pv:
-    bad.append(f"README badge {m.group(1) if m else 'missing'} != plugin.json {pv}")
+    bad.append(f"README.md badge version {m.group(1) if m else 'missing'} != plugin.json version {pv}")
 m = re.search(r"\*\*Current version: (\d+\.\d+\.\d+)\*\*", readme)
 if not m or m.group(1) != pv:
-    bad.append(f"README 'Current version' {m.group(1) if m else 'missing'} != plugin.json {pv}")
+    bad.append(f"README.md 'Current version' {m.group(1) if m else 'missing'} != plugin.json version {pv}")
 m = re.search(r"^## \[(\d+\.\d+\.\d+)\]", open("CHANGELOG.md").read(), re.M)
 if not m or m.group(1) != pv:
-    bad.append(f"CHANGELOG first heading {m.group(1) if m else 'missing'} != plugin.json {pv}")
+    bad.append(f"CHANGELOG.md first heading {m.group(1) if m else 'missing'} != plugin.json version {pv}")
 for f in glob.glob("mods/*/.claude-plugin/plugin.json"):
     d = json.load(open(f))
     e = entries.get(d.get("name"))
     if not e:
         bad.append(f"{f}: mod '{d.get('name')}' not in marketplace.json")
     elif e.get("version") != d.get("version"):
-        bad.append(f"{f}: version {d.get('version')} != marketplace.json {e.get('version')}")
+        bad.append(f"{f}: version {d.get('version')} != marketplace.json version {e.get('version')} for mod '{d.get('name')}'")
 for b in bad:
     print("  " + b, file=sys.stderr)
 sys.exit(1 if bad else 0)
@@ -136,16 +136,25 @@ PY
 
 # 10. Command frontmatter: non-empty description (and name when set) on every command
 while read -r f; do
-  python3 - "$f" <<'PY' || err "$f: command frontmatter needs a non-empty description (and non-empty name if present)"
+  python3 - "$f" <<'PY' || err "$f: invalid command frontmatter (see above)"
 import re, sys
 t = open(sys.argv[1]).read()
 m = re.match(r"---\n(.*?)\n---", t, re.S)
-assert m, "no frontmatter"
+if not m:
+    sys.exit(print(f"  {sys.argv[1]}: missing frontmatter block", file=sys.stderr) or 1)
 fm = m.group(1)
 d = re.search(r"^description:[ \t]*(.*)$", fm, re.M)
-assert d and (d.group(1).strip() or re.search(r"^description:.*\n[ \t]+\S", fm, re.M)), "no description"
+bad = []
+if not d:
+    bad.append("missing key: description")
+elif not (d.group(1).strip() or re.search(r"^description:.*\n[ \t]+\S", fm, re.M)):
+    bad.append("empty value: description")
 n = re.search(r"^name:[ \t]*(.*)$", fm, re.M)
-assert n is None or n.group(1).strip(), "empty name"
+if n is not None and not n.group(1).strip():
+    bad.append("empty value: name")
+for b in bad:
+    print(f"  {sys.argv[1]}: {b}", file=sys.stderr)
+sys.exit(1 if bad else 0)
 PY
 done < <(find commands -name '*.md' | sort)
 
@@ -154,7 +163,7 @@ for md in skills/*/SKILL.md; do
   [ -f "$md" ] || continue
   size=$(wc -c < "$md" | tr -d ' ')
   [ "$size" -lt 20000 ] || err "$md: $size bytes (limit 20000)"
-  python3 - "$md" <<'PY' || err "$md: description longer than 1024 characters"
+  python3 - "$md" <<'PY' || err "$md: description missing/empty or longer than 1024 characters"
 import re, sys
 t = open(sys.argv[1]).read()
 m = re.match(r"---\n(.*?)\n---", t, re.S)
@@ -173,7 +182,7 @@ for i, l in enumerate(lines):
         else:
             val = rest.strip("\"'")
         break
-sys.exit(0 if len(val) <= 1024 else 1)
+sys.exit(0 if 0 < len(val) <= 1024 else 1)
 PY
 done
 
@@ -213,29 +222,46 @@ SP = {"brainstorming","diagnosing-superpowers","dispatching-parallel-agents","ex
       "subagent-driven-development","systematic-debugging","test-driven-development",
       "using-git-worktrees","using-superpowers","verification-before-completion",
       "writing-plans","writing-skills"}
-BUILTIN = {"plugin","model","setup","services","code-review","simplify","init","clear","config"}
+BUILTIN = {"plugin","model","setup","services","code-review","simplify","init","clear","config",
+           "plan","review"}  # plan/review: Claude Code built-ins (CLAUDE.md/README explain the workflows: prefix)
 skills = {os.path.basename(os.path.dirname(f)) for f in glob.glob("skills/*/SKILL.md")}
 agents = {}  # name -> dir, from agents/<dir>/<name>.md
 for f in glob.glob("agents/*/*.md"):
     agents[os.path.basename(f)[:-3]] = os.path.basename(os.path.dirname(f))
 agent_refs = {f"{d}:{n}" for n, d in agents.items()}
-cmds = set()
+cmds = set()  # a command is typable only under its frontmatter name when set, else its file stem
 for f in glob.glob("commands/**/*.md", recursive=True):
-    cmds.add(os.path.basename(f)[:-3])
-    m = re.search(r"^name:\s*(\S+)", open(f, encoding="utf-8").read(), re.M)
-    if m: cmds.add(m.group(1).strip("\"'"))
+    m = re.match(r"---\n(.*?)\n---", open(f, encoding="utf-8").read(), re.S)
+    nm = re.search(r"^name:[ \t]*(\S+)", m.group(1), re.M) if m else None
+    cmds.add(nm.group(1).strip("\"'") if nm else os.path.basename(f)[:-3])
 valid_slash = cmds | skills | BUILTIN
 files = glob.glob("commands/**/*.md", recursive=True) + glob.glob("agents/**/*.md", recursive=True) \
-      + glob.glob("skills/**/*.md", recursive=True) + ["README.md"]
+      + glob.glob("skills/**/*.md", recursive=True) + ["README.md", "CLAUDE.md"]
 bad = False
 def fail(f, n, msg):
     global bad
     bad = True
     print(f"FAIL: {f}:{n}: {msg}", file=sys.stderr)
 for f in sorted(files):
+    in_fence = False
+    prev_table = False
+    route_table = False  # current table has a Route/Endpoint header: its backticked paths are URLs
     for n, line in enumerate(open(f, encoding="utf-8"), 1):
-        # table rows outside README list routes/examples, not invocations
-        if f == "README.md" or not line.lstrip().startswith("|"):
+        if re.match(r"\s*(```|~~~)", line):
+            in_fence = not in_fence
+            prev_table = False
+            continue
+        is_row = line.lstrip().startswith("|")
+        if is_row and not prev_table:
+            route_table = bool(re.search(r"Route|Endpoint", line))
+        prev_table = is_row
+        if in_fence:
+            # fenced: only a line that starts with a slash command (not /tmp/x, URLs, GET /x)
+            # a `|` on the line means a regex alternation (/not found|x/), not an invocation
+            m = re.match(r"\s*/([A-Za-z][\w:-]*)(?:\s|$)", line)
+            if m and "|" not in line and m.group(1) not in valid_slash:
+                fail(f, n, f"unknown slash command /{m.group(1)} in code fence")
+        elif not (is_row and route_table):
             for m in re.finditer(r"`/([A-Za-z][\w:-]*)(?:\s[^`]*)?`", line):
                 if m.group(1) not in valid_slash:
                     fail(f, n, f"unknown slash command /{m.group(1)}")
@@ -258,9 +284,13 @@ sys.exit(1 if bad else 0)
 PY
 
 # 17. No hardcoded config dir (only ${CLAUDE_CONFIG_DIR:-$HOME/.claude} is allowed)
-hard=$(grep -rnE '(~|\$HOME)/\.claude' commands agents skills scripts \
-  --exclude=validate.sh --exclude-dir=tests \
-  | grep -vE '\$\{CLAUDE_CONFIG_DIR:-\$HOME/\.claude\}' || true)
+#     Per occurrence: strip the allowed form, then flag any remaining ~/.claude,
+#     $HOME/.claude, ${HOME}/.claude or "$HOME"/.claude. Only scripts/tests/ is exempt.
+hard=$(grep -rnE '(~|\$HOME|\$\{HOME\}|"\$HOME")/\.claude' commands agents skills scripts \
+  --exclude=validate.sh \
+  | grep -v '^scripts/tests/' \
+  | sed 's|\${CLAUDE_CONFIG_DIR:-\$HOME/\.claude}||g' \
+  | grep -E '(~|\$HOME|\$\{HOME\}|"\$HOME")/\.claude' || true)
 [ -z "$hard" ] || err "hardcoded config dir (use \${CLAUDE_CONFIG_DIR:-\$HOME/.claude}):
 $hard"
 
