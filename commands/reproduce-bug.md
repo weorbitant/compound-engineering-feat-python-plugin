@@ -28,6 +28,8 @@ Think about where it could go wrong. Look for logging output that helps, and rer
 
 ## Phase 2: Write the failing test
 
+Before writing the test, load the `py-micro-superpowers:pytest-patterns` skill (Skill tool).
+
 Pick the affected service and the existing test module closest to the failing code (`<service>/tests/...`). Add `test_reproduces_<slug>` there, using existing fixtures and factories. Assert the expected behavior from the issue, so the test fails while the bug exists.
 
 Detect the runner from the service's lockfile:
@@ -42,7 +44,7 @@ Run it:
 bash -c 'cd <service> && <runner> pytest <path>::<test> -x'
 ```
 
-Run it twice to confirm it fails consistently and for the stated reason (not an import error, fixture error or typo). Then classify the issue:
+Run it twice to confirm it fails consistently and for the stated reason (not an import error, fixture error or typo). Then vary the input once to check the failure is not incidental. For Django/FastAPI bugs, also check DB constraints and model/schema validation on the code path. Then classify the issue:
 
 - **Confirmed**: the test fails for the reason in the issue
 - **Cannot reproduce**: the test passes or the steps do not apply; record what was tried
@@ -57,5 +59,5 @@ Add a comment to the issue with:
 
 1. **Classification** - Confirmed / Cannot reproduce / Not a bug / Environment or data issue
 2. **Findings** - What you discovered about the cause, with file paths and line numbers (e.g., `src/apps/payments/views.py:42`)
-3. **Failing Test** - File path, test name and the exact run command
+3. **Failing Test** - File path, test name, the exact run command and a short excerpt of the failure output
 4. **Suggested Fix** - If you have one
