@@ -100,6 +100,88 @@ PY
   fi
 done
 
+# 9. Version consistency across plugin.json, marketplace, README and CHANGELOG
+python3 - <<'PY' || err "version consistency check failed (see above)"
+import glob, json, re, sys
+bad = []
+pv = json.load(open(".claude-plugin/plugin.json"))["version"]
+mp = json.load(open(".claude-plugin/marketplace.json"))
+entries = {p["name"]: p for p in mp["plugins"]}
+root = entries.get(json.load(open(".claude-plugin/plugin.json"))["name"])
+if not root:
+    bad.append("marketplace.json has no root plugin entry")
+elif root.get("version") != pv:
+    bad.append(f"marketplace.json root version {root.get('version')} != plugin.json {pv}")
+readme = open("README.md").read()
+m = re.search(r"version-(\d+\.\d+\.\d+)-", readme)
+if not m or m.group(1) != pv:
+    bad.append(f"README badge {m.group(1) if m else 'missing'} != plugin.json {pv}")
+m = re.search(r"\*\*Current version: (\d+\.\d+\.\d+)\*\*", readme)
+if not m or m.group(1) != pv:
+    bad.append(f"README 'Current version' {m.group(1) if m else 'missing'} != plugin.json {pv}")
+m = re.search(r"^## \[(\d+\.\d+\.\d+)\]", open("CHANGELOG.md").read(), re.M)
+if not m or m.group(1) != pv:
+    bad.append(f"CHANGELOG first heading {m.group(1) if m else 'missing'} != plugin.json {pv}")
+for f in glob.glob("mods/*/.claude-plugin/plugin.json"):
+    d = json.load(open(f))
+    e = entries.get(d.get("name"))
+    if not e:
+        bad.append(f"{f}: mod '{d.get('name')}' not in marketplace.json")
+    elif e.get("version") != d.get("version"):
+        bad.append(f"{f}: version {d.get('version')} != marketplace.json {e.get('version')}")
+for b in bad:
+    print("  " + b, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+
+# 10. Command frontmatter: non-empty description (and name when set) on every command
+while read -r f; do
+  python3 - "$f" <<'PY' || err "$f: command frontmatter needs a non-empty description (and non-empty name if present)"
+import re, sys
+t = open(sys.argv[1]).read()
+m = re.match(r"---\n(.*?)\n---", t, re.S)
+assert m, "no frontmatter"
+fm = m.group(1)
+d = re.search(r"^description:[ \t]*(.*)$", fm, re.M)
+assert d and (d.group(1).strip() or re.search(r"^description:.*\n[ \t]+\S", fm, re.M)), "no description"
+n = re.search(r"^name:[ \t]*(.*)$", fm, re.M)
+assert n is None or n.group(1).strip(), "empty name"
+PY
+done < <(find commands -name '*.md' | sort)
+
+# 11. Skill size (< 20000 bytes) and description length (<= 1024 chars)
+for md in skills/*/SKILL.md; do
+  [ -f "$md" ] || continue
+  size=$(wc -c < "$md" | tr -d ' ')
+  [ "$size" -lt 20000 ] || err "$md: $size bytes (limit 20000)"
+  python3 - "$md" <<'PY' || err "$md: description longer than 1024 characters"
+import re, sys
+t = open(sys.argv[1]).read()
+m = re.match(r"---\n(.*?)\n---", t, re.S)
+lines = m.group(1).split("\n") if m else []
+val = ""
+for i, l in enumerate(lines):
+    if l.startswith("description:"):
+        rest = l[len("description:"):].strip()
+        if rest in (">", "|", ">-", "|-", ">+", "|+"):
+            block = []
+            for nxt in lines[i + 1:]:
+                if nxt and not nxt[0].isspace():
+                    break
+                block.append(nxt.strip())
+            val = " ".join(b for b in block if b)
+        else:
+            val = rest.strip("\"'")
+        break
+sys.exit(0 if len(val) <= 1024 else 1)
+PY
+done
+
+# 12. Root plugin validates (CI has no `claude`; skip silently there)
+if command -v claude >/dev/null 2>&1; then
+  claude plugin validate . >/dev/null 2>&1 || err "claude plugin validate failed for root plugin"
+fi
+
 if [ "$fail" -ne 0 ]; then
   echo; echo "Validation FAILED." >&2; exit 1
 fi
