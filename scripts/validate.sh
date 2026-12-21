@@ -367,10 +367,10 @@ for line in open(LEGACY, encoding="utf-8"):
 if not old:
     sys.exit(print(f"  {LEGACY}: no old names parsed from the table", file=sys.stderr) or 1)
 # Fixed words use plain \b, so "guardrails" passes; the trailing \b lets ".json" pass. Legacy
-# names treat '-', '_' and '.' as part of the name, so an old name does not match inside a
-# longer one (old-name-suffix).
+# names treat '-' and '_' (and a leading '.') as part of the name, so an old name does not match
+# inside a longer one (old-name-suffix), but a file name with an extension (old-name.md) does.
 pat = re.compile(r"\b(?:" + "|".join(fixed) + r")\b|" + js_ext + r"\b"
-                 + r"|(?<![\w.-])(?:" + "|".join(re.escape(n) for n in old) + r")(?![\w-]|\.\w)", re.I)
+                 + r"|(?<![\w.-])(?:" + "|".join(re.escape(n) for n in old) + r")(?![\w-])", re.I)
 roots = ["commands", "agents", "skills", "scripts", "examples", "README.md", "CLAUDE.md"]
 paths = []
 for r in roots:
@@ -383,6 +383,10 @@ bad = False
 for p in paths:
     if p == LEGACY:
         continue
+    m = pat.search(p)  # a leftover file or directory name (agents/review/<old-name>.md)
+    if m:
+        bad = True
+        print(f"  {p}: path contains '{m.group(0)}'", file=sys.stderr)
     try:
         text = open(p, encoding="utf-8").read()
     except (UnicodeDecodeError, OSError):

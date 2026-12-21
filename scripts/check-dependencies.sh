@@ -6,7 +6,14 @@
 MIN_SUPERPOWERS="7.1.0"
 installed="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
 
-# One line "<status> <version>": status is ok | old | none | unreadable. The highest version
+# Everything below needs python3; without it, warn (plain printf, fixed JSON-safe text).
+if ! command -v python3 >/dev/null 2>&1; then
+  printf '{"systemMessage": "[py-micro-superpowers] [REQUIRED] python3 is not on PATH, so superpowers >= %s could not be verified. Install python3 and restart Claude Code."}\n' "$MIN_SUPERPOWERS"
+  exit 0
+fi
+
+# One line "<status> <version>": status is ok | old | oldpre | none | unreadable (oldpre: the
+# best version is a prerelease below the minimum). Missing version parts count as 0 (7.1 = 7.1.0). The highest version
 # across every superpowers@* entry (any marketplace, any scope) is the one compared.
 #
 # Version suffixes. installed_plugins.json records builds as X.Y.Z-<git sha>
@@ -20,13 +27,14 @@ if [ -f "$installed" ]; then
 import json, re, sys
 
 def key(v):
-    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$", v)
+    num = r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?"
+    m = re.match(num + r"(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$", v)
     if not m:
-        m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v)
+        m = re.match(num, v)
         if not m:
             return None
-        return tuple(int(x) for x in m.groups()[:3]) + (1, "", 0)
-    base = tuple(int(x) for x in m.groups()[:3])
+        return tuple(int(x or 0) for x in m.groups()[:3]) + (1, "", 0)
+    base = tuple(int(x or 0) for x in m.groups()[:3])
     suffix = m.group(4) or ""
     pre = re.match(r"^([A-Za-z]+)[.-]?(\d*)$", suffix)
     if suffix and pre and not re.match(r"^[0-9a-fA-F]{7,40}$", suffix):
@@ -53,7 +61,8 @@ for name, entries in plugins.items():
 if best is None:
     print("none")
 else:
-    print(("ok" if best[0] >= key(sys.argv[2]) else "old") + " " + best[1])
+    status = "ok" if best[0] >= key(sys.argv[2]) else ("old" if best[0][3] else "oldpre")
+    print(status + " " + best[1])
 PY
 )
 fi
@@ -64,7 +73,11 @@ problem=""
 case "$status" in
   ok) exit 0 ;;
   unreadable)
-    problem="[REQUIRED] could not read installed_plugins.json ($installed): the file exists but is not valid JSON, so superpowers >= $MIN_SUPERPOWERS could not be verified. Restart Claude Code or reinstall superpowers:
+    problem="[REQUIRED] could not read installed_plugins.json ($installed): the file is not valid JSON or has an unexpected format, so superpowers >= $MIN_SUPERPOWERS could not be verified. Restart Claude Code or reinstall superpowers:
+  /plugin install superpowers@superpowers-marketplace" ;;
+  oldpre)
+    problem="[REQUIRED] superpowers $sp_version is a prerelease older than $MIN_SUPERPOWERS. Install the release from obra/superpowers-marketplace:
+  /plugin marketplace add obra/superpowers-marketplace
   /plugin install superpowers@superpowers-marketplace" ;;
   old)
     problem="[REQUIRED] superpowers $sp_version is older than $MIN_SUPERPOWERS. The official marketplace may still serve 7.0.x; switch to obra/superpowers-marketplace:
