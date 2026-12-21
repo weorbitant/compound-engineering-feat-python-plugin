@@ -4,6 +4,7 @@ description: Analyze changes, group into logical units, and create conventional 
 model: sonnet
 allowed-tools: Bash, Read, Grep, Glob, AskUserQuestion
 user-invocable: true
+disable-model-invocation: true
 ---
 
 # Commit Skill
@@ -99,7 +100,7 @@ Ambiguous → ask.
 
 Propose `--amend` only if ALL:
 - Last commit has **same type and scope**
-- Last commit **NOT pushed** (`git log --oneline @{u}..HEAD` shows it)
+- Last commit **NOT pushed**: first run `git rev-parse --abbrev-ref @{u} 2>/dev/null`. If it prints an upstream, `git log --oneline @{u}..HEAD` must list the commit. If it prints nothing (no upstream), the commit is unpushed.
 - Changes **extend the same logical unit**
 
 Ask: *"Last commit was `feat(auth): ✨ add login endpoint` — these changes extend it. Amend? [Y/n]"*
@@ -149,7 +150,7 @@ Done! Created 2 commits:
 
 ## What this skill does NOT do
 
-- Push to remote
+- Push to remote on its own. If the user asks to push and `git rev-parse --abbrev-ref @{u} 2>/dev/null` prints nothing (no upstream), ask first, then run `git push -u origin <branch>`.
 - Create branches
 - Run tests
 

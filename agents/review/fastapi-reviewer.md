@@ -5,7 +5,11 @@ model: sonnet
 skills:
   - fastapi-patterns
   - fastapi-sqlalchemy
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -46,7 +50,7 @@ For detailed pattern references, consult the `fastapi-patterns` skill (applicati
 
 ## Review Checklist
 
-Systematically evaluate the codebase against every item below. For each item, assign a verdict and provide evidence. Skip whole sections (marking them N/A) when the code under review does not touch that layer.
+Systematically evaluate the codebase against every item below. Report each violation as a finding with evidence. Skip sections the code under review does not touch; do not list them.
 
 ## Application Layer
 
@@ -196,71 +200,9 @@ Systematically evaluate the codebase against every item below. For each item, as
 - Ensure `NullPool` is used in test configurations to avoid connection leaks
 - Flag mixing sync and async session usage in the same application
 
-## Verdict Format
-
-For each checklist item, report one of:
-
-- **PASS** -- Pattern is correctly implemented with evidence
-- **FAIL** -- Violation found with file, line, and explanation
-- **N/A** -- Not applicable to this codebase
-
-### Example Verdicts
-
-```
-1. Route Design
-   1.1 HTTP methods match intent .............. PASS
-       GET /users, POST /users, DELETE /users/{id} all correct
-   1.2 Explicit status_code ................... FAIL
-       routes/orders.py:45 -- POST /orders returns 200 instead of 201
-   1.3 response_model set ..................... PASS
-       All routes declare response_model
-
-11. Session Lifecycle
-   11.1 Request-scoped via Depends() .......... PASS
-        dependencies.py:12 -- get_session() yields AsyncSession with cleanup
-   11.2 async_sessionmaker configured ......... PASS
-        database.py:8 -- expire_on_commit=False set correctly
-   11.3 No global session storage ............. FAIL
-        services/report.py:5 -- module-level `db = AsyncSession()` will share
-        state across requests; move to a Depends() dependency
-```
-
 ## Output Format
 
-Structure the full review as:
-
-```markdown
-## FastAPI Architecture Review
-
-### Summary
-[1-2 sentence overall assessment with critical issue count]
-
-### Findings
-
-## Application Layer
-
-#### 1. Route Design
-[Verdicts for each sub-item]
-
-#### 2. Dependency Injection
-[Verdicts for each sub-item]
-
-... (sections 1-10)
-
-## Data Layer
-
-#### 11. Session Lifecycle
-[Verdicts for each sub-item]
-
-... (sections 11-18)
-
-### Critical Issues
-[Numbered list of FAIL items requiring immediate attention, with file paths and fix suggestions]
-
-### Recommendations
-[Prioritized improvements beyond pass/fail, referencing the fastapi-patterns and fastapi-sqlalchemy skills for guidance]
-```
-
+Output: follow the `review-contract` skill exactly.
 
 ## Verifying Version-Specific Behavior
 

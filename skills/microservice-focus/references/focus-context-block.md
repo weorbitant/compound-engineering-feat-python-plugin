@@ -7,12 +7,12 @@
   services: <name-1> (./<name-1>), <name-2> (./<name-2>)
 
   <name-1>:
-    description: [from prompt.md/README — what this service does]
+    description: [from CLAUDE.md or README — what this service does]
     stack: [e.g., Django 5.0, Celery, PostgreSQL — derived from pyproject.toml]
     structure: [e.g., src/orders/, src/pricing/, src/shared/]
 
   <name-2>:
-    description: [from prompt.md/README — what this service does]
+    description: [from CLAUDE.md or README — what this service does]
     stack: [e.g., FastAPI, SQLAlchemy 2.0, Redis]
     structure: [e.g., src/payments/, src/webhooks/]
 
@@ -31,16 +31,13 @@
 
 ## Propagation rules
 
-The caller (a workflow command) **must inject the full `<focus_context>` block into the prompt of every sub-agent or sub-skill it invokes**. This includes:
+Inject the full `<focus_context>` block, near the top of the prompt and before any task description, into:
 
-- `superpowers:brainstorming` (via the wrapper's delegate step)
-- `superpowers:writing-plans`
-- `superpowers:executing-plans`
-- `superpowers:requesting-code-review`
-- Any Python review agent spawned by `/workflows:review`
-- Any sub-task spawned by `Agent` or `Task` calls inside the command body
+- The plugin's own agents (e.g. Python review agents spawned by `/workflows:review`) and any other `Agent`/`Task` dispatch the plugin owns.
+- `superpowers:brainstorming` (builder check).
+- `superpowers:writing-plans`.
 
-The block is inserted near the top of the sub-agent prompt, before any task description, so the sub-agent reads the constraint up front.
+Do **not** add the block to dispatches of `superpowers:subagent-driven-development` or `superpowers:executing-plans`. Superpowers 7.1 forbids extra context in their implementer and reviewer dispatches, and copies each plan's header (everything above the first `### Task`) into every task brief. Put each service's slice (path, stack, dependencies, test command) in the per-service plan header instead, so both executors pick it up from the plan.
 
 ## Stack-aware behavior expectation
 

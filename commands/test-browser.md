@@ -2,6 +2,7 @@
 name: test-browser
 description: Run browser tests on pages affected by current PR or branch
 argument-hint: "[PR number, branch name, or 'current' for current branch]"
+disable-model-invocation: true
 ---
 
 # Browser Test Command
@@ -283,7 +284,7 @@ After all tests complete, present summary:
 - Email delivery: Confirmed
 
 ### Failures: [count]
-- `/dashboard` - [issue description]
+- Dashboard route - [issue description]
 
 ### Created Todos: [count]
 - `005-pending-p1-browser-test-dashboard-error.md`

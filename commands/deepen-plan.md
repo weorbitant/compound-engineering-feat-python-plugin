@@ -2,6 +2,7 @@
 name: deepen-plan
 description: Enhance a plan with parallel research agents for each section to add depth, best practices, and implementation details
 argument-hint: "[path to plan file]"
+disable-model-invocation: true
 ---
 
 # Deepen Plan - Power Enhancement Mode
@@ -10,7 +11,7 @@ argument-hint: "[path to plan file]"
 
 **Note: The current year is 2026.** Use this when searching for recent documentation and best practices.
 
-This command takes an existing plan (from `/workflows:plan`) and enhances each section with parallel research agents. Each major element gets its own dedicated research sub-agent to find:
+This command takes an existing plan (from `/workflows:plan`) and enhances its tasks with parallel research agents. Each major element gets its own dedicated research sub-agent to find:
 - Best practices and industry patterns
 - Performance optimizations
 - UI/UX improvements (if applicable)
@@ -18,6 +19,10 @@ This command takes an existing plan (from `/workflows:plan`) and enhances each s
 - Real-world implementation examples
 
 The result is a deeply grounded, production-ready plan with concrete implementation details.
+
+**Plan shape (superpowers 7.1).** Plans look like: `# Title`, header lines (`**Goal:**`, `**Architecture:**`, `**Tech Stack:**`, `**Spec:**`), `## Global Constraints`, `## Review Focus`, `---`, then `### Task N: ...` sections with `- [ ] **Step k: ...**` items. Superpowers' `task-brief` copies everything above the first `### Task` into every task's brief, and ends a task's brief at the next heading of equal or shallower depth. So anything added above the first task is paid for by every task, and any `##`/`###` heading after the last task is cut off from it and run by executors as a plan-level closing check. Section 6 and 7 rules follow from this.
+
+**Multi-service plans:** if the plan has `services:` frontmatter or per-service tasks, invoke the `microservice-focus` skill to build a `<focus_context>` block, and include it in the prompt of every sub-agent spawned below.
 
 ## Plan File
 
@@ -38,49 +43,43 @@ First, read and parse the plan to identify each major section that can be enhanc
 </thinking>
 
 **Read the plan file and extract:**
-- [ ] Overview/Problem Statement
-- [ ] Proposed Solution sections
-- [ ] Technical Approach/Architecture
-- [ ] Implementation phases/steps
+- [ ] Header lines (Goal, Architecture, Tech Stack, Spec) and Global Constraints
+- [ ] Each `### Task N` and its steps
 - [ ] Code examples and file references
 - [ ] Acceptance criteria
 - [ ] Any UI/UX components mentioned
 - [ ] Technologies/frameworks mentioned (Django, FastAPI, React, Python, TypeScript, etc.)
 - [ ] Domain areas (data models, APIs, UI, security, performance, etc.)
 
-**Create a section manifest:**
+**Create a task manifest:**
 ```
-Section 1: [Title] - [Brief description of what to research]
-Section 2: [Title] - [Brief description of what to research]
+Task 1: [Title] - [Brief description of what to research]
+Task 2: [Title] - [Brief description of what to research]
 ...
 ```
 
 ### 2. Discover and Apply Available Skills
 
 <thinking>
-Dynamically discover all available skills and match them to plan sections. Don't assume what skills exist - discover them at runtime.
+Discover the in-scope skills at runtime and match them to plan tasks. Don't assume what skills exist.
 </thinking>
 
-**Step 1: Discover ALL available skills from ALL sources**
+**Step 1: Discover candidate skills (scoped, not exhaustive)**
 
 ```bash
-# 1. Project-local skills (highest priority - project-specific)
-ls .claude/skills/
+CFG="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
-# 2. User's global skills (~/.claude/)
-ls ~/.claude/skills/
+# 1. This plugin's skills
+ls "${CLAUDE_PLUGIN_ROOT}/skills/"
 
-# 3. py-micro-superpowers plugin skills
-ls ~/.claude/plugins/cache/*/py-micro-superpowers/*/skills/
+# 2. Project-local skills
+ls .claude/skills/ 2>/dev/null
 
-# 4. ALL other installed plugins - check every plugin for skills
-find ~/.claude/plugins/cache -type d -name "skills" 2>/dev/null
-
-# 5. Also check installed_plugins.json for all plugin locations
-cat ~/.claude/plugins/installed_plugins.json
+# 3. Skills listed in workflow_skills.plan (py-micro-superpowers.local.md frontmatter);
+#    resolve each name against the three locations above, then "$CFG/skills/"
 ```
 
-**Important:** Check EVERY source. Don't assume py-micro-superpowers is the only plugin. Use skills from ANY installed plugin that's relevant.
+Do not crawl other installed plugins. Only the sources above are in scope.
 
 **Step 2: For each discovered skill, read its SKILL.md to understand what it does**
 
@@ -96,9 +95,9 @@ For each skill discovered:
 - Check if any plan sections match the skill's domain
 - If there's a match, spawn a sub-agent to apply that skill's knowledge
 
-**Step 4: Spawn a sub-agent for EVERY matched skill**
+**Step 4: Spawn a sub-agent for each matched skill**
 
-**CRITICAL: For EACH skill that matches, spawn a separate sub-agent and instruct it to USE that skill.**
+For each skill that matches, spawn a separate sub-agent and instruct it to USE that skill.
 
 For each matched skill:
 ```
@@ -110,18 +109,18 @@ YOUR JOB: Use this skill on the plan.
 2. Follow the skill's instructions exactly
 3. Apply the skill to this content:
 
-[relevant plan section or full plan]
+[relevant plan task or full plan]
+
+<focus_context>[from microservice-focus, multi-service plans only]</focus_context>
 
 4. Return the skill's full output
 
 The skill tells you what to do - follow it. Execute the skill completely."
 ```
 
-**Spawn ALL skill sub-agents in PARALLEL:**
+**Spawn the skill sub-agents in PARALLEL:**
 - 1 sub-agent per matched skill
 - Each sub-agent reads and uses its assigned skill
-- All run simultaneously
-- 10, 20, 30 skill sub-agents is fine
 
 **Each sub-agent:**
 1. Reads its skill's SKILL.md
@@ -131,27 +130,24 @@ The skill tells you what to do - follow it. Execute the skill completely."
 
 **Example spawns:**
 ```
-Task general-purpose: "Use the django-patterns skill at ~/.claude/plugins/.../django-patterns. Read SKILL.md and apply it to: [Django sections of plan]"
+Task general-purpose: "Use the django-patterns skill at ${CLAUDE_PLUGIN_ROOT}/skills/django-patterns. Read SKILL.md and apply it to: [Django tasks of plan]"
 
-Task general-purpose: "Use the frontend-design skill at ~/.claude/plugins/.../frontend-design. Read SKILL.md and apply it to: [UI sections of plan]"
-
-Task general-purpose: "Use the agent-native-architecture skill at ~/.claude/plugins/.../agent-native-architecture. Read SKILL.md and apply it to: [agent/tool sections of plan]"
-
-Task general-purpose: "Use the security-patterns skill at ~/.claude/skills/security-patterns. Read SKILL.md and apply it to: [full plan]"
+Task general-purpose: "Use the security-patterns skill at .claude/skills/security-patterns. Read SKILL.md and apply it to: [full plan]"
 ```
 
-**No limit on skill sub-agents. Spawn one for every skill that could possibly be relevant.**
+Skip skills with no match to the plan; relevance beats volume.
 
-### 3. Launch Per-Section Research Agents
+### 3. Launch Per-Task Research Agents
 
 <thinking>
-For each major section in the plan, spawn dedicated sub-agents to research improvements. Use the Explore agent type for open-ended research.
+For each task (or group of related tasks) in the plan, spawn dedicated sub-agents to research improvements. Use the Explore agent type for open-ended research.
 </thinking>
 
-**For each identified section, launch parallel research:**
+**For each identified task, launch parallel research:**
 
 ```
-Task Explore: "Research best practices, patterns, and real-world examples for: [section topic].
+Task Explore: "Research best practices, patterns, and real-world examples for: [task topic].
+[<focus_context> block, multi-service plans only]
 Find:
 - Industry standards and conventions
 - Performance considerations
@@ -172,71 +168,39 @@ mcp__plugin_py-micro-superpowers_context7__query-docs: Query documentation for s
 
 Search for recent (2024-2026) articles, blog posts, and documentation on topics in the plan.
 
-### 4. Discover and Run ALL Review Agents
+### 4. Discover and Run Review Agents
 
 <thinking>
-Dynamically discover every available agent and run them ALL against the plan. Don't filter, don't skip, don't assume relevance. 40+ parallel agents is fine. Use everything available.
+Discover the in-scope agents and run those relevant to the plan's technologies and domains.
 </thinking>
 
-**Step 1: Discover ALL available agents from ALL sources**
+**Step 1: Discover agents (scoped)**
 
 ```bash
-# 1. Project-local agents (highest priority - project-specific)
+# 1. This plugin's agents (review/, research/, design/ only; skip workflow/)
+find "${CLAUDE_PLUGIN_ROOT}/agents/review" "${CLAUDE_PLUGIN_ROOT}/agents/research" "${CLAUDE_PLUGIN_ROOT}/agents/design" -name "*.md"
+
+# 2. Project-local agents
 find .claude/agents -name "*.md" 2>/dev/null
-
-# 2. User's global agents (~/.claude/)
-find ~/.claude/agents -name "*.md" 2>/dev/null
-
-# 3. py-micro-superpowers plugin agents (all subdirectories)
-find ~/.claude/plugins/cache/*/py-micro-superpowers/*/agents -name "*.md" 2>/dev/null
-
-# 4. ALL other installed plugins - check every plugin for agents
-find ~/.claude/plugins/cache -path "*/agents/*.md" 2>/dev/null
-
-# 5. Check installed_plugins.json to find all plugin locations
-cat ~/.claude/plugins/installed_plugins.json
-
-# 6. For local plugins (isLocal: true), check their source directories
-# Parse installed_plugins.json and find local plugin paths
 ```
 
-**Important:** Check EVERY source. Include agents from:
-- Project `.claude/agents/`
-- User's `~/.claude/agents/`
-- py-micro-superpowers plugin (but SKIP workflow/ agents - only use review/, research/, design/, docs/)
-- ALL other installed plugins (agent-sdk-dev, frontend-design, etc.)
-- Any local plugins
+Do not crawl other installed plugins. `agents/workflow/*` are orchestrators, not reviewers: skip them.
 
-**For py-micro-superpowers plugin specifically:**
-- USE: `agents/review/*` (all reviewers)
-- USE: `agents/research/*` (all researchers)
-- USE: `agents/design/*` (design agents)
-- USE: `agents/docs/*` (documentation agents)
-- SKIP: `agents/workflow/*` (these are workflow orchestrators, not reviewers)
+Plugin agents are dispatched by their namespaced name `py-micro-superpowers:<dir>:<agent-name>`, where `<dir>` is the subfolder the file was found in, e.g. `agents/review/security-sentinel.md` → `py-micro-superpowers:review:security-sentinel`. Project agents from `.claude/agents/<name>.md` are dispatched as `<name>`.
 
-**Step 2: For each discovered agent, read its description**
+**Step 2: Read each agent's description** (the first lines of its file) to see what it reviews.
 
-Read the first few lines of each agent file to understand what it reviews/analyzes.
+**Step 3: Launch the relevant agents in parallel**
 
-**Step 3: Launch ALL agents in parallel**
-
-For EVERY agent discovered, launch a Task in parallel:
+Match agents to the plan's Tech Stack and task content (e.g. `fastapi-reviewer` for FastAPI tasks, `migration-reviewer` for schema changes; the cross-cutting `architecture-strategist`, `security-sentinel`, `performance-oracle` and `code-simplicity-reviewer` usually apply). Launch all selected agents in a SINGLE message with multiple Agent tool calls:
 
 ```
-Task [agent-name]: "Review this plan using your expertise. Apply all your checks and patterns. Plan content: [full plan content]"
+Agent py-micro-superpowers:[dir]:[agent-name]: "Review this plan using your expertise. Apply all your checks and patterns. Plan content: [full plan content]
+
+<focus_context>[from microservice-focus, multi-service plans only]</focus_context>"
 ```
 
-**CRITICAL RULES:**
-- Do NOT filter agents by "relevance" - run them ALL
-- Do NOT skip agents because they "might not apply" - let them decide
-- Launch ALL agents in a SINGLE message with multiple Task tool calls
-- 20, 30, 40 parallel agents is fine - use everything
-- Each agent may catch something others miss
-- The goal is MAXIMUM coverage, not efficiency
-
-**Step 4: Also discover and run research agents**
-
-Research agents (like `best-practices-researcher`, `git-history-analyzer`, `repo-research-analyst`) should also be run for relevant plan sections.
+**Step 4: Also run research agents** (`py-micro-superpowers:research:best-practices-researcher`, `py-micro-superpowers:research:git-history-analyzer`, `py-micro-superpowers:research:repo-research-analyst`) for relevant plan tasks, with the same `<focus_context>` block.
 
 ### 5. Wait for ALL Agents and Synthesize Everything
 
@@ -266,30 +230,34 @@ Wait for ALL parallel agents to complete - skills, research agents, review agent
 - Merge similar recommendations from multiple agents
 - Prioritize by impact (high-value improvements first)
 - Flag conflicting advice for human review
-- Group by plan section
+- Group by plan task
 
-### 6. Enhance Plan Sections
+### 6. Enhance Plan Tasks
 
 <thinking>
-Merge research findings back into the plan, adding depth without changing the original structure.
+Merge research findings into the task they inform, without changing the plan's structure or adding headings the executor would misread.
 </thinking>
 
-**Enhancement format for each section:**
+**Insertion rules (superpowers 7.1 briefs):**
+- Research goes inside the task it informs, as a `#### Research insights` subsection at the end of that `### Task N` section, or into the spec file named on the `**Spec:**` line when it is plan-wide.
+- Never add a `##` or `###` heading after the last `### Task`: it is cut off from the task's brief and run as a plan-level closing check.
+- Do not add content above the first `### Task` beyond the summary in section 7: every task's brief carries it.
+- Keep research inside the task terse: concrete recommendations and short snippets, not essays.
+
+**Enhancement format for each task:**
 
 ```markdown
-## [Original Section Title]
+### Task N: [Original title]
 
-[Original content preserved]
+[Original content and steps preserved]
 
-### Research Insights
+#### Research insights
 
 **Best Practices:**
-- [Concrete recommendation 1]
-- [Concrete recommendation 2]
+- [Concrete recommendation]
 
 **Performance Considerations:**
-- [Optimization opportunity]
-- [Benchmark or metric to target]
+- [Optimization or metric to target]
 
 **Implementation Details:**
 ```[language]
@@ -297,33 +265,22 @@ Merge research findings back into the plan, adding depth without changing the or
 ```
 
 **Edge Cases:**
-- [Edge case 1 and how to handle]
-- [Edge case 2 and how to handle]
+- [Edge case and how to handle]
 
 **References:**
-- [Documentation URL 1]
-- [Documentation URL 2]
+- [Documentation URL]
 ```
 
 ### 7. Add Enhancement Summary
 
-At the top of the plan, add a summary section:
+Directly under the header's `**Spec:**` line, add a summary of at most 5 lines, as a bullet list under a bold `**Deepened:**` label. Not a `##` section:
 
 ```markdown
-## Enhancement Summary
-
-**Deepened on:** [Date]
-**Sections enhanced:** [Count]
-**Research agents used:** [List]
-
-### Key Improvements
-1. [Major improvement 1]
-2. [Major improvement 2]
-3. [Major improvement 3]
-
-### New Considerations Discovered
-- [Important finding 1]
-- [Important finding 2]
+**Deepened:**
+- Date: [Date]; tasks enhanced: [Count]
+- [Major improvement 1]
+- [Major improvement 2]
+- [Important new consideration]
 ```
 
 ### 8. Update Plan File
@@ -331,17 +288,17 @@ At the top of the plan, add a summary section:
 **Write the enhanced plan:**
 - Preserve original filename
 - Add `-deepened` suffix if user prefers a new file
-- Update any timestamps or metadata
 
 ## Output Format
 
-Update the plan file in place (or if user requests a separate file, append `-deepened` after `-plan`, e.g., `2026-01-15-feat-auth-plan-deepened.md`).
+Update the plan file in place (or if user requests a separate file, append `-deepened` before the extension, e.g., `2026-01-15-user-auth-deepened.md`).
 
 ## Quality Checks
 
 Before finalizing:
 - [ ] All original content preserved
-- [ ] Research insights clearly marked and attributed
+- [ ] Research insights clearly marked and attributed, each inside its task
+- [ ] No `##`/`###` heading added after the last `### Task`
 - [ ] Code examples are syntactically correct
 - [ ] Links are valid and relevant
 - [ ] No contradictions between sections
@@ -355,67 +312,54 @@ After writing the enhanced plan, use the **AskUserQuestion tool** to present the
 
 **Options:**
 1. **View diff** - Show what was added/changed
-2. **Run `/technical_review`** - Get feedback from reviewers on enhanced plan
-3. **Start `/workflows:work`** - Begin implementing this enhanced plan
-4. **Deepen further** - Run another round of research on specific sections
-5. **Revert** - Restore original plan (if backup exists)
+2. **Start `/workflows:work`** - Begin implementing this enhanced plan
+3. **Deepen further** - Run another round of research on specific sections
+4. **Revert** - Restore original plan (if backup exists)
 
 Based on selection:
 - **View diff** → Run `git diff [plan_path]` or show before/after
-- **`/technical_review`** → Call the /technical_review command with the plan file path
 - **`/workflows:work`** → Call the /workflows:work command with the plan file path
-- **Deepen further** → Ask which sections need more research, then re-run those agents
+- **Deepen further** → Ask which tasks need more research, then re-run those agents
 - **Revert** → Restore from git or backup
 
 ## Example Enhancement
 
-**Before (from /workflows:plan):**
+**Before (from /workflows:plan), file `docs/superpowers/plans/2026-05-25-orders-api.md`:**
 ```markdown
-## Technical Approach
+**Spec:** docs/superpowers/specs/2026-05-25-orders-api-design.md
 
-Use React Query for data fetching with optimistic updates.
+---
+
+### Task 2: Add POST /orders endpoint
+
+- [ ] **Step 1: Write the endpoint with FastAPI and a Pydantic request model**
 ```
 
-**After (from /workflows:deepen-plan):**
+**After (from /deepen-plan):**
 ```markdown
-## Technical Approach
+**Spec:** docs/superpowers/specs/2026-05-25-orders-api-design.md
 
-Use React Query for data fetching with optimistic updates.
+**Deepened:**
+- Date: 2026-05-26; tasks enhanced: 1
+- Task 2: use `Depends` for the DB session; validate idempotency key
 
-### Research Insights
+---
+
+### Task 2: Add POST /orders endpoint
+
+- [ ] **Step 1: Write the endpoint with FastAPI and a Pydantic request model**
+
+#### Research insights
 
 **Best Practices:**
-- Configure `staleTime` and `cacheTime` based on data freshness requirements
-- Use `queryKey` factories for consistent cache invalidation
-- Implement error boundaries around query-dependent components
-
-**Performance Considerations:**
-- Enable `refetchOnWindowFocus: false` for stable data to reduce unnecessary requests
-- Use `select` option to transform and memoize data at query level
-- Consider `placeholderData` for instant perceived loading
-
-**Implementation Details:**
-```typescript
-// Recommended query configuration
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5 * 60 * 1000, // 5 minutes
-      retry: 2,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
-```
+- Declare `response_model` and `status_code=201` explicitly
+- Inject the session with `Depends(get_session)`; never create it in the handler
 
 **Edge Cases:**
-- Handle race conditions with `cancelQueries` on component unmount
-- Implement retry logic for transient network failures
-- Consider offline support with `persistQueryClient`
+- Duplicate submissions: require an `Idempotency-Key` header and return the stored response
 
 **References:**
-- https://tanstack.com/query/latest/docs/react/guides/optimistic-updates
-- https://tkdodo.eu/blog/practical-react-query
+- https://fastapi.tiangolo.com/tutorial/response-model/
 ```
 
 NEVER CODE! Just research and enhance the plan.

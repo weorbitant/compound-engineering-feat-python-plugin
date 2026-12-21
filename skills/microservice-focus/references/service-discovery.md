@@ -2,21 +2,19 @@
 
 ## Discovering services
 
-Single-line discovery:
+Apply these rules in order and stop at the first that yields services:
+
+1. **uv workspace.** If the root `pyproject.toml` has `[tool.uv.workspace].members`, those globs are the services. Workspace dependencies come from `[tool.uv.sources]` entries with `workspace = true`.
+2. **Directory scan.** Otherwise use `Glob("*/pyproject.toml")` plus `Glob("services/*/pyproject.toml")`.
+
+Strip the `/pyproject.toml` suffix to get the service name and path:
 
 ```
-Glob("*/pyproject.toml")
+service-a/pyproject.toml          →  service-a
+services/billing/pyproject.toml   →  services/billing
 ```
 
-Each match represents one candidate service. Strip the suffix:
-
-```
-service-a/pyproject.toml  →  service-a
-service-b/pyproject.toml  →  service-b
-lib-common/pyproject.toml →  lib-common
-```
-
-If the glob returns 0 results: treat as single-service mode (the repo may not be a Python project, or may not use per-service pyproject.toml — either way, no multi-service focus is needed).
+If discovery returns 0 results: single-service mode (the repo may not be a Python project, or may not use per-service `pyproject.toml`).
 If 1 result: single-service repo — return single-service mode.
 If 2+ results: multi-service repo — proceed with focus gate.
 
@@ -26,12 +24,12 @@ For each discovered service:
 
 1. **Name and stack** — parse `{service}/pyproject.toml`. Extract:
    - Package name (from `[tool.poetry].name` or `[project].name`)
-   - Python requirement (from `python` field)
+   - Python version from PEP 621 `requires-python`, falling back to poetry's `python`
    - Dependency list (from `[tool.poetry.dependencies]` or `[project].dependencies`)
 
    The stack summary in `<focus_context>` is derived from notable dependencies: `django`, `fastapi`, `celery`, `sqlalchemy`, `psycopg2`/`psycopg`, `redis`, `pydantic`, etc. Pick the 2-4 most architecturally significant ones.
 
-2. **Description** — first usable text from `{service}/.claude/prompt.md` (first paragraph, max 200 chars) or `{service}/README.md` (first non-empty paragraph after the title, max 200 chars).
+2. **Description** — `{service}/CLAUDE.md` if it exists, else the first 50 lines of `{service}/README.md`; summarize in one line.
 
 3. **Structure** — enumerate `{service}/src/*/` top-level dirs and list as comma-separated. Limit to ~5 entries; if more exist, suffix with `, ...`.
 

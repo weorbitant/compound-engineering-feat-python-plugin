@@ -61,7 +61,7 @@ done < <(find skills -path '*/scripts/*.py' -not -path '*__pycache__*')
 
 # 6. Stale references that must never reappear
 # The first name is assembled at runtime so the guard itself never contains it.
-stale="$(printf '%s%s' 'hola' 'fly')|orchestrating-swarms|learnings-researcher|kieran-claude"
+stale="$(printf '%s%s' 'hola' 'fly')|orchestrating-swarms|learnings-researcher|kieran-claude|compound-engineering-feat-python-plugin|BaronVonSario/compound-engineering-feat-python"
 if grep -rIinE "$stale" --include='*.md' --include='*.sh' --include='*.py' --include='*.json' \
     agents commands skills scripts .claude-plugin CLAUDE.md README.md 2>/dev/null | grep -v 'scripts/validate.sh'; then
   err "stale references found (see above)"
@@ -99,6 +99,170 @@ PY
     claude plugin validate "$mod" >/dev/null 2>&1 || err "claude plugin validate failed for $mod"
   fi
 done
+
+# 9. Version consistency across plugin.json, marketplace, README and CHANGELOG
+python3 - <<'PY' || err "version consistency check failed (see above)"
+import glob, json, re, sys
+bad = []
+pv = json.load(open(".claude-plugin/plugin.json"))["version"]
+mp = json.load(open(".claude-plugin/marketplace.json"))
+entries = {p["name"]: p for p in mp["plugins"]}
+root = entries.get(json.load(open(".claude-plugin/plugin.json"))["name"])
+if not root:
+    bad.append("marketplace.json has no root plugin entry")
+elif root.get("version") != pv:
+    bad.append(f"marketplace.json root version {root.get('version')} != plugin.json {pv}")
+readme = open("README.md").read()
+m = re.search(r"version-(\d+\.\d+\.\d+)-", readme)
+if not m or m.group(1) != pv:
+    bad.append(f"README badge {m.group(1) if m else 'missing'} != plugin.json {pv}")
+m = re.search(r"\*\*Current version: (\d+\.\d+\.\d+)\*\*", readme)
+if not m or m.group(1) != pv:
+    bad.append(f"README 'Current version' {m.group(1) if m else 'missing'} != plugin.json {pv}")
+m = re.search(r"^## \[(\d+\.\d+\.\d+)\]", open("CHANGELOG.md").read(), re.M)
+if not m or m.group(1) != pv:
+    bad.append(f"CHANGELOG first heading {m.group(1) if m else 'missing'} != plugin.json {pv}")
+for f in glob.glob("mods/*/.claude-plugin/plugin.json"):
+    d = json.load(open(f))
+    e = entries.get(d.get("name"))
+    if not e:
+        bad.append(f"{f}: mod '{d.get('name')}' not in marketplace.json")
+    elif e.get("version") != d.get("version"):
+        bad.append(f"{f}: version {d.get('version')} != marketplace.json {e.get('version')}")
+for b in bad:
+    print("  " + b, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
+
+# 10. Command frontmatter: non-empty description (and name when set) on every command
+while read -r f; do
+  python3 - "$f" <<'PY' || err "$f: command frontmatter needs a non-empty description (and non-empty name if present)"
+import re, sys
+t = open(sys.argv[1]).read()
+m = re.match(r"---\n(.*?)\n---", t, re.S)
+assert m, "no frontmatter"
+fm = m.group(1)
+d = re.search(r"^description:[ \t]*(.*)$", fm, re.M)
+assert d and (d.group(1).strip() or re.search(r"^description:.*\n[ \t]+\S", fm, re.M)), "no description"
+n = re.search(r"^name:[ \t]*(.*)$", fm, re.M)
+assert n is None or n.group(1).strip(), "empty name"
+PY
+done < <(find commands -name '*.md' | sort)
+
+# 11. Skill size (< 20000 bytes) and description length (<= 1024 chars)
+for md in skills/*/SKILL.md; do
+  [ -f "$md" ] || continue
+  size=$(wc -c < "$md" | tr -d ' ')
+  [ "$size" -lt 20000 ] || err "$md: $size bytes (limit 20000)"
+  python3 - "$md" <<'PY' || err "$md: description longer than 1024 characters"
+import re, sys
+t = open(sys.argv[1]).read()
+m = re.match(r"---\n(.*?)\n---", t, re.S)
+lines = m.group(1).split("\n") if m else []
+val = ""
+for i, l in enumerate(lines):
+    if l.startswith("description:"):
+        rest = l[len("description:"):].strip()
+        if rest in (">", "|", ">-", "|-", ">+", "|+"):
+            block = []
+            for nxt in lines[i + 1:]:
+                if nxt and not nxt[0].isspace():
+                    break
+                block.append(nxt.strip())
+            val = " ".join(b for b in block if b)
+        else:
+            val = rest.strip("\"'")
+        break
+sys.exit(0 if len(val) <= 1024 else 1)
+PY
+done
+
+# 12. Root plugin validates (CI has no `claude`; skip silently there)
+if command -v claude >/dev/null 2>&1; then
+  claude plugin validate . >/dev/null 2>&1 || err "claude plugin validate failed for root plugin"
+fi
+
+# 13. Dependency-check hook behaves (installed_plugins.json parsing, JSON output)
+bash scripts/tests/check-dependencies.test.sh >/dev/null || err "scripts/tests/check-dependencies.test.sh failed"
+
+# 14. Review/research agents: read-only (disallowedTools), focus_context preamble,
+#     review agents preload the review-contract skill
+for f in agents/review/*.md agents/research/*.md; do
+  fm=$(awk 'NR==1&&/^---$/{inf=1;next} inf&&/^---$/{exit} inf{print}' "$f")
+  dt=$(printf '%s\n' "$fm" | grep -m1 '^disallowedTools:')
+  case "$dt" in *Edit*Write*) ;; *) err "$f: frontmatter needs 'disallowedTools:' listing Edit and Write" ;; esac
+  grep -q '<focus_context>' "$f" || err "$f: body must mention <focus_context>"
+  case "$f" in
+    agents/review/*)
+      printf '%s\n' "$fm" | grep -Eq '^skills:[[:space:]]*review-contract|^[[:space:]]+-[[:space:]]*review-contract[[:space:]]*$' \
+        || err "$f: frontmatter skills must include review-contract" ;;
+  esac
+done
+
+# 15. Stale tool names must not appear in commands, agents, skills
+stale=$(grep -rnE 'TodoWrite|MultiEdit|Task tool' commands agents skills || true)
+[ -z "$stale" ] || err "stale tool names (use Agent, Edit, task list):
+$stale"
+
+# 16. Reference integrity: slash commands, superpowers:<skill>, py-micro-superpowers:<skill>
+#     and py-micro-superpowers:<dir>:<agent> must exist; flat agent refs fail
+python3 - <<'PY' || fail=1
+import glob, os, re, sys
+SP = {"brainstorming","diagnosing-superpowers","dispatching-parallel-agents","executing-plans",
+      "finishing-a-development-branch","receiving-code-review","requesting-code-review",
+      "subagent-driven-development","systematic-debugging","test-driven-development",
+      "using-git-worktrees","using-superpowers","verification-before-completion",
+      "writing-plans","writing-skills"}
+BUILTIN = {"plugin","model","setup","services","code-review","simplify","init","clear","config"}
+skills = {os.path.basename(os.path.dirname(f)) for f in glob.glob("skills/*/SKILL.md")}
+agents = {}  # name -> dir, from agents/<dir>/<name>.md
+for f in glob.glob("agents/*/*.md"):
+    agents[os.path.basename(f)[:-3]] = os.path.basename(os.path.dirname(f))
+agent_refs = {f"{d}:{n}" for n, d in agents.items()}
+cmds = set()
+for f in glob.glob("commands/**/*.md", recursive=True):
+    cmds.add(os.path.basename(f)[:-3])
+    m = re.search(r"^name:\s*(\S+)", open(f, encoding="utf-8").read(), re.M)
+    if m: cmds.add(m.group(1).strip("\"'"))
+valid_slash = cmds | skills | BUILTIN
+files = glob.glob("commands/**/*.md", recursive=True) + glob.glob("agents/**/*.md", recursive=True) \
+      + glob.glob("skills/**/*.md", recursive=True) + ["README.md"]
+bad = False
+def fail(f, n, msg):
+    global bad
+    bad = True
+    print(f"FAIL: {f}:{n}: {msg}", file=sys.stderr)
+for f in sorted(files):
+    for n, line in enumerate(open(f, encoding="utf-8"), 1):
+        # table rows outside README list routes/examples, not invocations
+        if f == "README.md" or not line.lstrip().startswith("|"):
+            for m in re.finditer(r"`/([A-Za-z][\w:-]*)(?:\s[^`]*)?`", line):
+                if m.group(1) not in valid_slash:
+                    fail(f, n, f"unknown slash command /{m.group(1)}")
+        for m in re.finditer(r"(?<![\w-])superpowers:([a-z][a-z0-9-]*)", line):
+            if m.group(1) not in SP:
+                fail(f, n, f"unknown superpowers skill superpowers:{m.group(1)}")
+        for m in re.finditer(r"py-micro-superpowers:([a-z][a-z0-9-]*)(?::([a-z][a-z0-9-]*))?", line):
+            head, tail = m.group(1), m.group(2)
+            if tail:
+                if f"{head}:{tail}" not in agent_refs:
+                    fail(f, n, f"unknown plugin agent py-micro-superpowers:{head}:{tail} (no agents/{head}/{tail}.md)")
+            elif head in skills:
+                pass
+            elif head in agents:
+                fail(f, n, f"flat agent ref py-micro-superpowers:{head} is not a valid subagent_type; "
+                           f"use py-micro-superpowers:{agents[head]}:{head}")
+            else:
+                fail(f, n, f"unknown plugin ref py-micro-superpowers:{head}")
+sys.exit(1 if bad else 0)
+PY
+
+# 17. No hardcoded config dir (only ${CLAUDE_CONFIG_DIR:-$HOME/.claude} is allowed)
+hard=$(grep -rnE '(~|\$HOME)/\.claude' commands agents skills scripts \
+  --exclude=validate.sh --exclude-dir=tests \
+  | grep -vE '\$\{CLAUDE_CONFIG_DIR:-\$HOME/\.claude\}' || true)
+[ -z "$hard" ] || err "hardcoded config dir (use \${CLAUDE_CONFIG_DIR:-\$HOME/.claude}):
+$hard"
 
 if [ "$fail" -ne 0 ]; then
   echo; echo "Validation FAILED." >&2; exit 1

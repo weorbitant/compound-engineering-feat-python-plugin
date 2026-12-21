@@ -4,7 +4,11 @@ description: "Reviews Celery task design for idempotency, error handling, queue 
 model: sonnet
 skills:
   - django-async
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -221,18 +225,7 @@ Check that tasks are observable in production.
 
 ## Output Format
 
-Structure the review as:
-
-1. **Summary**: Overall assessment of task design quality (1-2 sentences)
-2. **Critical Issues**: Problems that will cause data corruption, silent failures, or production incidents
-   - Task name and file location
-   - Issue description (idempotency, retry, transaction, serialization)
-   - Specific fix with code example
-3. **Reliability Concerns**: Gaps in retry strategy, monitoring, or operational safety
-   - Current configuration
-   - Recommended configuration
-4. **Architecture Suggestions**: Task decomposition, queue routing, and scaling improvements
-5. **Positive Observations**: Well-designed patterns worth maintaining
+Output: follow the `review-contract` skill exactly.
 
 ## Verifying Version-Specific Behavior
 

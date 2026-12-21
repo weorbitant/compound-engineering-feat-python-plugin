@@ -9,12 +9,16 @@ disable-model-invocation: true
 
 Look at github issue #$ARGUMENTS and read the issue description and comments.
 
+Before reproducing anything, invoke the `superpowers:systematic-debugging` skill and follow it.
+
 ## Phase 1: Log Investigation
 
-Run the following research agents in parallel to investigate the bug:
+Run the following research agents in parallel (Agent tool) to investigate the bug:
 
-1. Task py-micro-superpowers:research:repo-research-analyst(issue_description)
-2. Task py-micro-superpowers:research:git-history-analyzer(issue_description)
+1. Agent `py-micro-superpowers:research:repo-research-analyst` (issue_description)
+2. Agent `py-micro-superpowers:research:git-history-analyzer` (issue_description)
+
+Include the `<focus_context>` block (from the `microservice-focus` skill) in each spawned agent's prompt so the agents stay scoped to the relevant service(s).
 
 Think about the places it could go wrong looking at the codebase. Look for logging output we can look for.
 

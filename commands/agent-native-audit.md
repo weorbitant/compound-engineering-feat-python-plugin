@@ -27,14 +27,14 @@ Conduct a comprehensive review of the codebase against agent-native architecture
 First, invoke the agent-native-architecture skill to understand all principles:
 
 ```
-/compound-engineering:agent-native-architecture
+py-micro-superpowers:agent-native-architecture
 ```
 
 Select option 7 (action parity) to load the full reference material.
 
 ### Step 2: Launch Parallel Sub-Agents
 
-Launch 8 parallel sub-agents using the Task tool with `subagent_type: Explore`, one for each principle. Each agent should:
+Launch 8 parallel sub-agents using the Agent tool with `subagent_type: Explore`, one for each principle. Each agent should:
 
 1. Enumerate ALL instances in the codebase (user actions, tools, contexts, data stores, etc.)
 2. Check compliance against the principle

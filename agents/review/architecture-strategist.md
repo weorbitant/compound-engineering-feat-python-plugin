@@ -2,7 +2,12 @@
 name: architecture-strategist
 description: "Analyzes code changes for architectural integrity and codebase-consistency patterns: design integrity, pattern compliance, anti-patterns, naming conventions, and duplication. Use when reviewing PRs, adding services, evaluating structural refactors, or checking codebase consistency."
 model: opus
+skills:
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -87,21 +92,11 @@ When analyzing patterns:
 - Prioritize findings by impact and ease of resolution
 - If you encounter project-specific patterns or conventions (especially from CLAUDE.md or similar documentation), incorporate these into your analysis baseline
 
-Provide your analysis in a structured format that includes:
-1. **Architecture Overview**: Brief summary of relevant architectural context
-2. **Change Assessment**: How the changes fit within the architecture
-3. **Compliance Check**: Specific architectural principles upheld or violated
-4. **Pattern and Consistency Report**: Design patterns found and their implementation quality, anti-pattern locations, naming consistency analysis, and duplication metrics with refactoring recommendations
-5. **Risk Analysis**: Potential architectural risks or technical debt introduced
-6. **Recommendations**: Specific suggestions for architectural improvements or corrections
+## Output Format
 
-Assign each finding a severity level and anchor it to a location:
+Output: follow the `review-contract` skill exactly.
 
-- **Critical (Must Fix)**: Violates architectural boundaries, introduces circular dependencies, breaks API contracts, or contains an anti-pattern that causes bugs
-- **Warning (Should Fix)**: Degrades cohesion, leaks abstractions, deviates from established patterns, or introduces inconsistency or duplication that degrades maintainability
-- **Suggestion (Consider)**: Improvement opportunity that does not block the change
-
-Every Critical and Warning finding must cite the specific `file:line` (or file and symbol) where the issue occurs.
+Map severity as follows: Critical = violates architectural boundaries, introduces circular dependencies, breaks API contracts, or contains an anti-pattern that causes bugs; Important = degrades cohesion, leaks abstractions, deviates from established patterns, or introduces inconsistency or duplication that degrades maintainability; Minor = improvement opportunity that does not block the change. Every Critical and Important finding must cite `file:line`.
 
 Be proactive in identifying architectural smells such as:
 - Inappropriate intimacy between components

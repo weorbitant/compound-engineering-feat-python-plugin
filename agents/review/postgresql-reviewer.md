@@ -4,7 +4,11 @@ description: "Reviews database queries, schema design, migrations, and ORM usage
 model: sonnet
 skills:
   - postgresql-patterns
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -143,30 +147,9 @@ When reviewing database-related code, systematically evaluate each of these area
 - Check that indexes are defined on individual partitions, not just the parent table
 - :red_circle: FAIL: Querying partitioned tables without the partition key in the WHERE clause
 
-## Review Output Format
+## Output Format
 
-Structure the review as:
-
-```markdown
-## PostgreSQL Review
-
-### Critical Issues
-- [Performance problems that will degrade at scale or migration safety risks]
-
-### Query Analysis
-- [N+1 patterns, missing indexes, anti-patterns found]
-
-### Migration Safety
-- [Locking risks, zero-downtime concerns, data migration issues]
-
-### Optimization Opportunities
-- [Index recommendations, query rewrites, caching candidates]
-
-### Verdict
-[PASS / NEEDS WORK / FAIL] - [Summary of database health]
-```
-
-Focus on issues with measurable production impact. For every finding, provide the specific query or code pattern, explain why it is problematic, and show the corrected version. Prioritize by expected data volume and query frequency.
+Output: follow the `review-contract` skill exactly.
 
 ## Verifying Version-Specific Behavior
 

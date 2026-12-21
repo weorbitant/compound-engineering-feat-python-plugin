@@ -5,7 +5,11 @@ model: opus
 skills:
   - django-patterns
   - postgresql-patterns
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -347,51 +351,9 @@ alembic revision --autogenerate -m "descriptive message"
 
 # Output Format
 
-Structure the review as:
+Output: follow the `review-contract` skill exactly.
 
-1. **Summary** — overall migration safety assessment (1-2 sentences)
-
-2. **Drift Verdict** — dedicated subsection, always present:
-
-   Clean:
-   ```
-   ✅ Migrations match PR scope
-
-   Migrations in PR:
-   - users/migrations/0046_add_category_template.py
-
-   Operations verified:
-   - CreateModel: CategoryTemplate ✓
-   - AddField: category.template_id ✓
-   - No unrelated table/column changes ✓
-   ```
-
-   Drift detected:
-   ```
-   ⚠️ MIGRATION DRIFT DETECTED
-
-   Migrations in PR:
-   - users/migrations/0046_add_category_template.py
-   - users/migrations/0047_add_api_keys.py  ← UNRELATED
-
-   Unrelated operations:
-   1. users/migrations/0047_add_api_keys.py — not related to PR changes:
-      - AddField: user.openai_api_key (TextField)
-
-   Action Required:
-   git rm users/migrations/0047_add_api_keys.py
-   ```
-
-3. **Findings** — for each issue:
-   - **File:Line** — exact location
-   - **Severity** — Critical (downtime, data loss, corruption, or irreversibility; blocks approval) / Warning (risk under production load or missing verification; needs an answer before deploy) / Suggestion (improvement)
-   - **Issue** — what's wrong (lock, data loss, swapped mapping, drift, ...)
-   - **Blast Radius** — table size / records / users affected, where relevant
-   - **Fix** — specific migration code or command
-
-4. **Migration Plan Review** — ordering, schema/data separation, and deployment sequence recommendations
-
-5. **Positive Observations** — safe patterns and good practices found
+Report migration drift (unrelated migration files in the PR) as a Critical finding with category `migration`, listing the unrelated operations in `Issue` and the removal command in `Fix`. Report a clean drift check only by omission; do not emit a positive verdict.
 
 For data migrations touching production data, do not approve until a written verification + rollback plan exists (Part 2.4).
 

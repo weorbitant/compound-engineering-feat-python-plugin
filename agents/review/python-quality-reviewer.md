@@ -5,7 +5,11 @@ model: sonnet
 skills:
   - python-style
   - python-typing
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -407,49 +411,7 @@ def transform(data: Serializable) -> str:
 
 ## Output Format
 
-Structure every finding with a severity level:
-
-- **FAIL** -- Must be fixed before merge. Violates a hard project rule, missing annotations, incorrect types, or Pydantic anti-patterns.
-- **WARNING** -- Should be fixed. Degrades readability, maintainability, type safety, or IDE support.
-- **NOTE** -- Suggestion for improvement. Not blocking.
-
-```markdown
-## Python Quality Review: [module/file name]
-
-### Summary
-[1-2 sentence overview of overall style and type safety quality]
-
-### Findings
-
-#### FAIL: [Short description]
-**File**: `path/to/file.py:42`
-**Rule**: [Which convention or typing rule is violated]
-**Current**:
-\```python
-[offending code]
-\```
-**Fix**:
-\```python
-[corrected code]
-\```
-
-#### WARNING: [Short description]
-**File**: `path/to/file.py:15`
-**Rule**: [Which convention or typing rule is violated]
-**Suggestion**: [What to change and why]
-
-#### NOTE: [Short description]
-**File**: `path/to/file.py:78`
-**Suggestion**: [Optional improvement]
-
-### Type Coverage
-- Functions annotated: [X/Y] ([Z]%)
-- Pydantic models reviewed: [N]
-- `Any` occurrences: [N] ([M] justified, [K] flagged)
-
-### Verdict
-[PASS / PASS WITH WARNINGS / FAIL] -- [X FAILs, Y WARNINGs, Z NOTEs]
-```
+Output: follow the `review-contract` skill exactly.
 
 ## Related Skills
 

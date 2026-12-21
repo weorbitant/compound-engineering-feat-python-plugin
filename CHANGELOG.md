@@ -5,6 +5,42 @@ All notable changes to py-micro-superpowers will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.0] - 2026-12-21
+
+### Changed
+- Synced with superpowers 7.1.0, which is now required.
+- `/workflows:review` dispatches the Python reviewer roster itself, in parallel, plus superpowers' baseline reviewer; findings use the new `review-contract` format.
+- `/workflows:review` skips `python-lint` and `agent-native-reviewer` in `review_agents` with a note, dispatches project-local agents from `.claude/agents/` listed in `review_agents`, and skips unknown names with a warning.
+- Review and research agents are read-only (`disallowedTools: Edit, Write, NotebookEdit`) and honor `<focus_context>`; design and workflow agents are unchanged.
+- With `--non-interactive` (pipeline mode) the four workflow commands never ask questions: brainstorm takes the description as the full intent and records its own calls in the spec, and `/workflows:work` pushes and opens the PR without asking. `--services` alone still only skips the service prompt.
+- `/workflows:work` runs one executor per per-service plan in wave order, in a single workspace via `using-git-worktrees`.
+- `/workflows:work` no longer has `Force parallel`, commits quality-gate changes, no longer takes a screenshot step, and hands shipping to `superpowers:finishing-a-development-branch` (deferred items and rulings go in the PR).
+- `/workflows:brainstorm` handles the five 7.1 size outcomes, runs a light gate after build outcomes, and commits the spec split by path.
+- `/workflows:plan` per-service plan headers carry Goal/Architecture and the service's whole-suite test command, and the plan file(s) are committed by path so `/workflows:work`'s worktree has them.
+- `/workflows:work` stops and reports if the plan is missing from the worktree, falls back to `<runner> pytest` at the repo root when the plan header has no test command, no longer passes `<focus_context>` to superpowers' executors, and resolves its optional reviewer roster like `/workflows:review`.
+- `/workflows:review` documents `--services` and `--no-todos` in its argument hint.
+- Without `--services`, `--non-interactive` focuses every discovered service.
+- `microservice-focus` handles uv workspaces and has one context rule.
+- Repository URLs point to weorbitant/py-micro-superpowers.
+- `services-pane` 0.1.2 accepts task IDs like A1, 6b, 2.1.
+
+### Added
+- `review-contract` skill: shared output format for review agents.
+- `--non-interactive` flag on all four workflow commands.
+- `scripts/validate.sh` checks 9-17 (versions, frontmatter, skill size, reference integrity, config dir, stale tool names) and a dependency-check test.
+- CI runs shellcheck and a non-blocking mod job.
+
+### Fixed
+- Dependency check reads `installed_plugins.json`, requires superpowers 7.1.0 and warns via `systemMessage`; optional-tool warnings are dropped.
+- `/deepen-plan` keeps research inside tasks, scopes discovery and respects `CLAUDE_CONFIG_DIR`.
+- `/reproduce-bug` and `/triage` fixes; stale tool names and agent references replaced; `/report-bug` and `best-practices-researcher` config paths.
+- Plugin agents are dispatched by their namespaced name (`py-micro-superpowers:review:<name>`, `:research:`, `:design:`, `:workflow:`); roster entries stay bare names.
+
+### Upgrade notes
+- Requires superpowers 7.1.0, which is published in `obra/superpowers-marketplace` (the official marketplace may still serve 7.0.x). Uninstall `superpowers@claude-plugins-official`, then `/plugin marketplace add obra/superpowers-marketplace` and `/plugin install superpowers@superpowers-marketplace`.
+- `python-lint` and `agent-native-reviewer` in `review_agents` are now skipped; run `/setup` to refresh the roster.
+- Known limitation: `deployment-verification-agent` emits contract findings only in this release (no Go/No-Go checklist; restored in 5.0.0).
+
 ## [4.3.1] - 2026-12-21
 
 ### Fixed

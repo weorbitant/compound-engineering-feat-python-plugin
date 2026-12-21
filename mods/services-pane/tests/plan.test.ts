@@ -32,9 +32,14 @@ test('parsePlan reads tasks and strips line ranges', async () => {
     '### Task 2: Refund endpoint',
   ].join('\n')
   expect(parsePlan(md).tasks).toEqual([
-    { n: 1, title: 'Add REFUNDED', files: ['orders/a.py', 'orders/b.py', 'orders/tests/t.py'] },
-    { n: 2, title: 'Refund endpoint', files: [] },
+    { id: '1', title: 'Add REFUNDED', files: ['orders/a.py', 'orders/b.py', 'orders/tests/t.py'] },
+    { id: '2', title: 'Refund endpoint', files: [] },
   ])
+})
+
+test('parsePlan accepts alphanumeric and dotted task ids', async () => {
+  const md = '### Task A1: Setup\n### Task 2.1: Wire\n### Task 6b: Later'
+  expect(parsePlan(md).tasks.map((t) => t.id)).toEqual(['A1', '2.1', '6b'])
 })
 
 test('parsePlan without frontmatter is empty; malformed services is null', async () => {

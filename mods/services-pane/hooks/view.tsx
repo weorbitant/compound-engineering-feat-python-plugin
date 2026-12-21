@@ -152,7 +152,7 @@ export async function drawPane($: EngineInterface, e: RenderInput<'Pane'>, refre
     details.push(<Text> </Text>, <Text bold>{`${current.name} › tasks`}</Text>)
     if (current.planPath === null) details.push(<Text dimColor>  no per-service plan</Text>)
     for (const task of current.tasks) {
-      details.push(<Text>{`  ${current.doneTasks.includes(task.n) ? '✓' : '·'} ${task.title}`}</Text>)
+      details.push(<Text>{`  ${current.doneTasks.includes(task.id) ? '✓' : '·'} ${task.title}`}</Text>)
       for (const file of task.files) details.push(<Text dimColor>{`      ${file}`}</Text>)
     }
     if (current.changes !== null && current.changes.length > 0) {

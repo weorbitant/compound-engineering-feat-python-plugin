@@ -16,9 +16,9 @@ If a `<focus_context>` block is found (and no `--services` override is present):
 
 ## Step 1: Discovery
 
-Run `Glob("*/pyproject.toml")` from the repo root. Each match represents a candidate service. Strip the trailing `/pyproject.toml` to get the service name (e.g., `service-a/pyproject.toml` → `service-a`).
+Apply the discovery rules in [service-discovery.md](./service-discovery.md) (uv workspace members first, then `*/pyproject.toml` and `services/*/pyproject.toml`). Each match is a candidate service; strip the trailing `/pyproject.toml` to get the name.
 
-If the glob returns 0 or 1 results, the repo is single-service. Return without prompting.
+If discovery returns 0 or 1 results, the repo is single-service. Return without prompting.
 
 ## Step 2: Prompt
 
@@ -29,7 +29,7 @@ If 2 or more services are discovered, use `AskUserQuestion` with `multiSelect: t
 - `/workflows:work` → "Which services does this work touch?"
 - `/workflows:review` → "Which services should be reviewed?"
 
-List discovered services as options. Each option's `label` is the service name; the `description` is a one-line summary read from `{service}/.claude/prompt.md` (first line) or `{service}/README.md` (first heading), or "Python service" as a fallback.
+List discovered services as options. Each option's `label` is the service name; the `description` is a one-line summary from the context-load rule below, or "Python service" as a fallback.
 
 ## Step 3: Validate the user's selection
 
@@ -41,13 +41,14 @@ If the user selects a subset, treat those as the focused services and proceed.
 
 For each focused service, in parallel where possible:
 
-1. Read `{service}/.claude/prompt.md` (preferred) — first 30 lines.
-2. If not present, read `{service}/README.md` — first 50 lines.
-3. Read `{service}/pyproject.toml` — extract `name`, Python version requirement, and the `dependencies`/`tool.poetry.dependencies` list.
-4. Run `Glob("{service}/src/*/")` to enumerate top-level packages (apps, modules).
+1. Read `{service}/CLAUDE.md` if it exists, else the first 50 lines of `{service}/README.md`.
+2. Read `{service}/pyproject.toml` — extract `name`, Python version (PEP 621 `requires-python`, falling back to poetry's `python`), and the dependency list.
+3. Run `Glob("{service}/src/*/")` to enumerate top-level packages (apps, modules).
 
 Cache these loads — the same focused service may be referenced multiple times in the focus-context block.
 
 ## Pipeline mode
 
-If the command was invoked from an automated workflow (e.g., orchestrating script passes a flag, or a `disable-model-invocation` context is detected), **skip the interactive prompt entirely**. Default behavior in pipeline mode without `--services`: treat the repo as single-service.
+Pipeline mode is on only when `--non-interactive` is in the command arguments. In pipeline mode, **never call `AskUserQuestion`**. With `--non-interactive` and `--services`, use the given list. With only `--non-interactive`, use every discovered service when discovery finds 2+, else single-service mode.
+
+`--services` on its own is not pipeline mode: it skips this gate (the given list is the focused set), and the calling command still asks its other questions.

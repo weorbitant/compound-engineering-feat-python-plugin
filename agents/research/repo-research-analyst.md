@@ -2,7 +2,10 @@
 name: repo-research-analyst
 description: "Conducts thorough research on repository structure, documentation, conventions, and implementation patterns. Use when onboarding to a new codebase or understanding project conventions."
 model: sonnet
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, research only the listed services' paths and respect its declared dependencies.
 
 <examples>
 <example>

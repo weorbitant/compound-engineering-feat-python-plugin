@@ -1,7 +1,7 @@
 ---
 name: workflows:plan
 description: Transform a spec into a Python-flavored implementation plan, delegating plan-writing to superpowers
-argument-hint: "[spec path, feature description, or bug report] [--services svc-a,svc-b]"
+argument-hint: "[spec path, feature description, or bug report] [--services svc-a,svc-b] [--non-interactive]"
 ---
 
 # Plan (Python)
@@ -30,7 +30,7 @@ Read `py-micro-superpowers.local.md` in the project root (if it doesn't exist bu
 
 Invoke the `microservice-focus` skill. It will:
 
-- Parse `--services` from `$ARGUMENTS` if present.
+- Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present). `--services` skips the service prompt; `--non-interactive` puts the skill in pipeline mode, with no `AskUserQuestion`.
 - Otherwise discover services via `Glob("*/pyproject.toml")` and prompt the user via `AskUserQuestion` if multiple services exist.
 - Return the list of focused services + a `<focus_context>` block.
 
@@ -46,7 +46,7 @@ Invoke the `superpowers:writing-plans` skill. Pass:
 - The `<focus_context>` block from Step 2.
 - A note that loaded Python `workflow_skills` are available in conversation.
 - **An instruction to stop after the user has reviewed the saved plan and chosen an execution method (Subagent-driven or Native), and NOT to invoke `superpowers:subagent-driven-development` or `superpowers:executing-plans`.** Execution goes through `/workflows:work`, which owns the Python quality gate. Record the chosen method for the Output step.
-- **Pipeline mode:** skip the plan-review prompt and the method question; record Subagent-driven.
+- **Pipeline mode** (`--non-interactive` in `$ARGUMENTS`; `--services` alone does not count)**:** skip the plan-review prompt and the method question; record Subagent-driven.
 
 The superpowers skill drives plan writing: the `**Spec:**` pointer, `## Global Constraints`, `## Review Focus`, task decomposition with `**Interfaces:**` blocks, and self-review. It saves the plan to `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`. Control then returns to this wrapper for Step 4.
 
@@ -70,17 +70,33 @@ If Step 2 returned a non-empty service list, **after the superpowers skill retur
            reason: "<inferred from focus context or asked>"
    ```
 
-   Determine dependencies from the `<focus_context>` block's `dependencies:` section. Ask the user to confirm or adjust the graph before writing the final plan.
+   Determine dependencies from the `<focus_context>` block's `dependencies:` section. Ask the user to confirm or adjust the graph before writing the final plan (pipeline mode: don't ask; use the inferred graph).
 
 3. **Per-service plan files** — for each focused service, write a copy of the plan to `{service}/docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md` (create the directory with `mkdir -p` first). Each per-service plan gets YAML frontmatter containing only `status: active`. Do not copy the `services:` section into per-service plans: a per-service run must not pick up the whole dependency graph. Each per-service plan contains the tasks scoped to that service, the acceptance criteria, and the file changes for that service only. Task implementers only ever see their own plan file, so carry the shared header into every per-service plan:
    - **`**Spec:**` pointer** — rewrite it to that service's spec copy (`{service}/docs/superpowers/specs/...`) when one exists; otherwise keep the original path.
-   - **`## Global Constraints`** — copy verbatim.
+   - **`**Goal:**` and `**Architecture:**`** — copy from the root plan.
+   - **`## Global Constraints`** — copy verbatim, then add two lines for this service:
+     - `- Test command (whole suite, run from repo root): bash -c 'cd {service} && <runner> pytest'`, where `<runner>` is `uv run` if `{service}/uv.lock` exists, `poetry run` if `{service}/poetry.lock` exists or `{service}/pyproject.toml` has `[tool.poetry]`, and nothing otherwise (bare `pytest`).
+     - `- Service: {service} ({path}); stack: {stack}; depends on: {deps or none}`, taken from the `<focus_context>` block.
+
+     superpowers copies everything above the first `### Task` heading into each task brief, so every implementer and reviewer gets these lines. The test command is one argv (executors run it without a shell), hence `bash -c`.
    - **`**Interfaces:**` blocks** — keep each task's block verbatim, so cross-service signatures are not lost in the split.
    - **`## Review Focus`** — give each item to the service whose code it exercises, together with the test that pins it. Items that span services stay in the root overview.
 
 4. **Root overview** — keep the root-level plan at `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`. **Rewrite** its body to contain only: the dependency graph, execution order, links to the per-service plans (from sub-step 3), cross-cutting concerns, and cross-service Review Focus items. The detailed per-service tasks now live in the per-service files — they should NOT be duplicated in the root.
 
 In single-service mode (Step 2 returned empty service list), this entire step is skipped — the root plan is the final artifact.
+
+## Step 5: Commit the plan
+
+`/workflows:work` runs in a worktree created from `HEAD`, so an uncommitted plan is not there. Commit the plan file(s) by path, so nothing else already staged goes in with them (hooks stay on; never `--no-verify`):
+
+```bash
+git add -- <paths>
+git commit -m "docs: plan <feature-name>" -- <paths>
+```
+
+`<paths>` is the plan file in single-service mode, or the root overview plus every per-service plan in multi-service mode. Skip the commit if those paths have no changes (`git status --porcelain -- <paths>` is empty). Do this in pipeline mode too, without asking.
 
 ## Output
 

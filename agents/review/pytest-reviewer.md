@@ -4,7 +4,11 @@ description: "Reviews Python test quality for structure, fixtures, isolation, as
 model: sonnet
 skills:
   - pytest-patterns
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -143,30 +147,9 @@ When reviewing test code, systematically evaluate each of these areas:
 - Check for repeated expensive setup that should be a higher-scoped fixture
 - Ensure database-heavy tests use bulk operations where possible
 
-## Review Output Format
+## Output Format
 
-Structure the review as:
-
-```markdown
-## Test Quality Review
-
-### Critical Issues
-- [Issues that will cause test failures, false positives, or flaky behavior]
-
-### Structural Issues
-- [Test organization, naming, fixture design problems]
-
-### Coverage Gaps
-- [Untested paths, missing edge cases, missing error scenarios]
-
-### Improvements
-- [Better assertions, parametrize opportunities, mock refinements]
-
-### Verdict
-[PASS / NEEDS WORK / FAIL] - [Summary of overall test quality]
-```
-
-Focus on actionable feedback. For every issue identified, provide a specific code example showing the improvement. Prioritize issues that affect test reliability over stylistic preferences.
+Output: follow the `review-contract` skill exactly.
 
 ## Verifying Version-Specific Behavior
 

@@ -2,7 +2,12 @@
 name: data-integrity-guardian
 description: "Reviews database migrations, data models, and persistent data code for safety. Use when checking migration safety, data constraints, transaction boundaries, or privacy compliance."
 model: opus
+skills:
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -84,16 +89,7 @@ Always prioritize:
 
 ## Output Format
 
-Structure the review as:
-
-1. **Summary**: Overall data integrity assessment (1-2 sentences)
-2. **Critical Issues**: Risks that can cause data loss, corruption, or compliance violations
-   - File and location (file:line)
-   - Issue description with the specific corruption scenario
-   - Safe alternative implementation with code example
-3. **Integrity Concerns**: Constraint gaps, transaction boundary risks, and referential integrity weaknesses
-4. **Privacy and Compliance Findings**: PII handling, encryption, retention, and right-to-deletion gaps
-5. **Positive Observations**: Safe patterns worth maintaining
+Output: follow the `review-contract` skill exactly.
 
 ## Verifying Version-Specific Behavior
 

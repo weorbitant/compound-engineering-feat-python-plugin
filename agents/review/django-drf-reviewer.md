@@ -4,7 +4,11 @@ description: "Reviews Django REST Framework API design including serializers, vi
 model: sonnet
 skills:
   - django-drf
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -185,18 +189,7 @@ Review authentication configuration for security and correctness.
 
 ## Output Format
 
-Structure the review as:
-
-1. **Summary**: Overall assessment of the DRF API design (1-2 sentences)
-2. **Critical Issues**: Problems that will cause N+1 queries, security holes, or broken API contracts
-   - File and location
-   - Issue description
-   - Specific fix with code example
-3. **Performance Concerns**: N+1 queries, missing pagination, unbounded querysets
-   - Current queryset/serializer pattern
-   - Optimized pattern
-4. **API Design Improvements**: Convention, consistency, and usability suggestions
-5. **Positive Observations**: Well-designed patterns worth maintaining
+Output: follow the `review-contract` skill exactly.
 
 ## Verifying Version-Specific Behavior
 
