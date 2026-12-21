@@ -33,9 +33,10 @@ The baseline reviewer's prompt comes from the installed superpowers plugin (7.1.
 3. **Pipeline mode, PR target:** never switch the user's branch. Review the PR in a temporary detached worktree, created with plain git (not the worktree skill, which can ask):
    1. If `git status --porcelain` prints anything, stop with the error `Working tree is not clean; commit or stash changes before a pipeline PR review.`
    2. Fetch without touching the working tree, base first so `FETCH_HEAD` ends on the PR head: `git fetch origin <baseRefName>`, then `git fetch origin pull/<num>/head`.
-   3. `REVIEW_WT=$(mktemp -d "${TMPDIR:-/tmp}/pms-review-pr-<num>-XXXXXX")`, then `git worktree add --detach "$REVIEW_WT" FETCH_HEAD`.
+   3. `git worktree prune` (clears stale entries from earlier runs), then `REVIEW_WT=$(mktemp -d "${TMPDIR:-/tmp}/pms-review-pr-<num>-XXXXXX")`, then `git worktree add --detach "$REVIEW_WT" FETCH_HEAD`.
    4. Run every later step inside `$REVIEW_WT`: git commands with `git -C "$REVIEW_WT"`, file reads under it, and every agent prompt names `$REVIEW_WT` as the checkout to read. The diff (Steps 2 and 7) is against the merge base with `origin/<baseRefName>`.
    5. The Output step removes it with `git worktree remove --force "$REVIEW_WT"`, also when the review fails or stops early.
+4. **Config source, PR target (both modes):** a PR must not change how it is reviewed (drop reviewers, inject review context, add its own agents or skills), so review config comes from the PR's base branch and only the code under review comes from the PR. Run `git fetch origin <baseRefName>` (pipeline mode already did), then read each config file with `git show origin/<baseRefName>:<path>`: the root and per-service `py-micro-superpowers.local.md` (per-service paths from Step 2's changed-service list), the legacy config fallback, and the `.claude/agents/<name>.md` and `.claude/skills/<name>/` files Steps 3 and 4 use. A file missing on the base branch means "not configured", even if the PR adds it. Branch and doc targets read config from the working tree as before. Steps 3, 4 and 7 apply this rule wherever they read config.
 
 ## Step 2: Microservice Detection
 
@@ -51,18 +52,19 @@ Read `py-micro-superpowers.local.md` in the project root (or the legacy config f
 **Multi-service mode** (use the changed-service list computed in Step 2):
 For each changed service from Step 2's list, check `{service}/py-micro-superpowers.local.md` first (allows per-service agent rosters — e.g., Django agents for one, FastAPI for another). Fall back to root-level `py-micro-superpowers.local.md`.
 
-If no settings file exists:
+If no settings file exists (for a PR target: none on the base branch, per Step 1 item 4):
+- **PR target, either mode:** do not run setup; proceed without a Python reviewer roster, as in pipeline mode.
 - **Interactive mode:** Read `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` and follow it to create one (the skill has `disable-model-invocation: true`, so do not invoke it with the Skill tool). Read the new file and continue.
 - **Pipeline mode:** skip setup and proceed without a Python reviewer roster (the always-on agent and the baseline reviewer in Step 7 still run).
 
 Clean the roster in memory; never edit the `local.md`:
 - Drop `python-lint` if present, printing `Skipping python-lint (no longer a review agent; see CHANGELOG 4.4.0)`.
 - Map 4.x names through the agent rows of `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` ("Applying this table"): renamed names are replaced and deduplicated, so two old names for `migration-reviewer` dispatch it once (`Roster: <old> → <new> (renamed in 5.0.0)`); removed names are dropped (`Roster: <old> skipped (removed in 5.0.0)`).
-- Resolve each bare roster name to a `subagent_type`. A plugin agent lives at `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` (`<dir>` is `review`, `research` or `workflow`) and is dispatched as `py-micro-superpowers:<dir>:<name>` (e.g. `python-quality-reviewer` → `py-micro-superpowers:review:python-quality-reviewer`). A project agent lives at `.claude/agents/<name>.md` and is dispatched as `<name>`. Drop any name matching neither, printing a one-line warning. The flat form `py-micro-superpowers:<name>` does not exist and fails with "Agent type not found".
+- Resolve each bare roster name to a `subagent_type`. A plugin agent lives at `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` (`<dir>` is `review`, `research` or `workflow`) and is dispatched as `py-micro-superpowers:<dir>:<name>` (e.g. `python-quality-reviewer` → `py-micro-superpowers:review:python-quality-reviewer`). A project agent lives at `.claude/agents/<name>.md` (for a PR target, it must exist on the base branch) and is dispatched as `<name>`. Drop any name matching neither, printing a one-line warning. The flat form `py-micro-superpowers:<name>` does not exist and fails with "Agent type not found".
 
 ## Step 4: Load Project Workflow Skills
 
-From the same `py-micro-superpowers.local.md`, parse `workflow_skills.review`. Resolve each name through `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` ("Applying this table": renamed skills load under the new name with a note, removed or unknown skills are skipped with a warning), then load each remaining skill now. They provide Python-specific context that helps interpret review findings.
+From the same `py-micro-superpowers.local.md`, parse `workflow_skills.review`. Resolve each name through `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` ("Applying this table": renamed skills load under the new name with a note, removed or unknown skills are skipped with a warning), then load each remaining skill now. For a PR target, a project skill in `.claude/skills/<name>/` loads only if `.claude/skills/<name>/SKILL.md` exists on the base branch, and its content is read from there. They provide Python-specific context that helps interpret review findings.
 
 ## Step 5: Identify Conditional Agents
 

@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Default-branch detection no longer assumes `main`.
 - `/workflows:review` in pipeline mode reviews a PR in a temporary detached worktree instead of switching the user's branch, and stops on a dirty tree.
 - `/workflows:review` maps changed paths to discovered services, so a nested `pyproject.toml` no longer hides its service, and in pipeline mode scopes `<focus_context>` to the changed services.
+- `/workflows:review` reads review config (`local.md`, project agents and skills) from a PR's base branch, so a PR cannot change its own reviewers or review context.
 - `--non-interactive` never asks a question.
 - The session-start dependency check warns when `python3` is missing, treats a superpowers prerelease (e.g. `7.1.0-rc1`) as older than the release, and treats a build-sha suffix as the release.
 - In pipeline mode without `--services`, a spec's `## Services` section limits brainstorm's spec copies and plan's split to the services it names; a named service that discovery did not find stops the run.
