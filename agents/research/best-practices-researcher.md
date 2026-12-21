@@ -65,10 +65,6 @@ Before going online, check if curated knowledge already exists in skills:
    - PostgreSQL/PostGIS → `postgresql-patterns`, `postgis-patterns`
    - Testing → `pytest-patterns`
    - Typing/Pydantic → `python-typing`
-   - Frontend/Design → `frontend-design`
-   - AI/Agents → `agent-native-architecture`
-   - File operations → `rclone`
-   - Image generation → `gemini-imagegen`
    - Project-local skills in `.claude/skills/` may cover additional domains — check their descriptions
 
 3. **Extract Patterns from Skills**:

@@ -128,16 +128,6 @@ Then, **by default**, use the `file-todos` skill to create one todo file per mer
 
 **Exception** — if the user invoked the command with `--no-todos`, or if the user explicitly requested an inline summary during the conversation, surface findings as a categorized list (P1/P2/P3) without writing files.
 
-## Step 9: Browser Test Offer (Optional)
-
-Skip this step in pipeline mode. Otherwise, after merging, offer browser testing via `AskUserQuestion`:
-
-> "Want to run browser tests on the affected pages?"
-> 1. Yes — run `/test-browser`
-> 2. No — skip
-
-If the user accepts, spawn a sub-agent to run `/test-browser` for the PR. The sub-agent uses the `agent-browser` skill to capture snapshots and check for console errors.
-
 ## Output
 
 Summarize:

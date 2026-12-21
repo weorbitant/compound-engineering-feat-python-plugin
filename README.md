@@ -8,9 +8,9 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-4.4.0-6366f1" alt="Version 4.4.0"></a>
-  <img src="https://img.shields.io/badge/agents-25-4b8bbe" alt="25 agents">
-  <img src="https://img.shields.io/badge/commands-17-4b8bbe" alt="17 commands">
-  <img src="https://img.shields.io/badge/skills-22-4b8bbe" alt="22 skills">
+  <img src="https://img.shields.io/badge/agents-22-4b8bbe" alt="22 agents">
+  <img src="https://img.shields.io/badge/commands-9-4b8bbe" alt="9 commands">
+  <img src="https://img.shields.io/badge/skills-16-4b8bbe" alt="16 skills">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
@@ -58,15 +58,6 @@ Then add this repo as a marketplace and install:
 
 To install from a local clone, use `/plugin marketplace add /path/to/checkout` instead.
 
-### Optional Dependencies
-
-Not checked automatically (the session-start check covers only superpowers); install these if you use the listed features:
-
-| Tool | Used By | Install |
-|------|---------|---------|
-| `agent-browser` | `/test-browser`, `/feature-video`, design agents, bug reproduction | `npm install -g agent-browser && agent-browser install` |
-| `rclone` | `/feature-video` (cloud uploads) | [rclone.org/install](https://rclone.org/install/) |
-
 ## Quick Start
 
 ```bash
@@ -107,32 +98,24 @@ Each workflow command:
 | Command | Description |
 |---------|-------------|
 | `/deepen-plan` | Enrich a plan with parallel research agents for each section |
-| `/changelog` | Generate changelogs from recent merges |
-| `/create-agent-skill` | Guided skill creation |
-| `/generate_command` | Generate new slash commands |
-| `/reproduce-bug` | Reproduce bugs using logs and browser automation |
-| `/resolve_parallel` | Resolve TODO/FIXME comments in parallel |
+| `/reproduce-bug` | Reproduce bugs using logs and code inspection |
 | `/resolve_todo_parallel` | Resolve todos from plan files in parallel |
 | `/triage` | Triage and prioritize issues |
-| `/test-browser` | Browser tests on PR-affected pages |
-| `/agent-native-audit` | Architecture review against 8 agent-native principles |
-| `/feature-video` | Record video walkthroughs and attach to PR |
 | `/report-bug` | Report a plugin bug |
-| `/heal-skill` | Fix skill documentation issues |
 
-## Agents (25)
+## Agents (22)
 
 Agents run as sub-processes during workflows, grouped by specialization. A 3-tier model strategy keeps cost proportional to stakes:
 
 - **Opus** — high-stakes judgment: architecture, security, migrations, data integrity, performance
-- **Sonnet** — domain review and research: framework reviewers, researchers, design agents
+- **Sonnet** — domain review and research: framework reviewers, researchers
 - **Haiku** — mechanical tasks: linting and type-checking
 
 Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by the plugin's skills for deep reference. When a finding hinges on version-specific library behavior they aren't certain of, they verify it against live docs through the bundled context7 MCP server rather than asserting from memory.
 
 ### Review
 
-> `python-lint` runs in `/workflows:work`'s quality gate; `agent-native-reviewer` is no longer part of `/workflows:review`. Both still exist until 5.0.0. Review and research agents are read-only.
+> `python-lint` runs in `/workflows:work`'s quality gate and is no longer part of `/workflows:review`. Review and research agents are read-only.
 
 | Agent | Model | Focus |
 |-------|-------|-------|
@@ -150,7 +133,6 @@ Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by 
 | `deployment-verification-agent` | opus | Deployment-risk findings (Go/No-Go checklist returns in 5.0.0) |
 | `performance-oracle` | opus | Algorithmic complexity, queries, async runtime, memory |
 | `security-sentinel` | opus | Security audits and OWASP compliance |
-| `agent-native-reviewer` | sonnet | Action + context parity for agent-native features |
 | `code-simplicity-reviewer` | sonnet | Final pass for simplicity and minimalism |
 
 ### Research
@@ -161,13 +143,6 @@ Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by 
 | `git-history-analyzer` | sonnet | Git history and code evolution |
 | `repo-research-analyst` | sonnet | Repository structure and conventions |
 
-### Design
-
-| Agent | Model | Focus |
-|-------|-------|-------|
-| `design-implementation-reviewer` | sonnet | UI vs Figma comparison, with iterative fix mode |
-| `design-iterator` | sonnet | Iterative UI refinement |
-
 ### Workflow
 
 | Agent | Model | Focus |
@@ -177,7 +152,7 @@ Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by 
 | `pr-comment-resolver` | sonnet | PR comment resolution |
 | `spec-flow-analyzer` | opus | User flow gap analysis |
 
-## Skills (22)
+## Skills (16)
 
 Skills provide domain knowledge that agents and workflows load on demand — reference documentation, conventions, and patterns. Process primitives (brainstorming, planning, TDD, git worktrees, parallel agents) come from the `superpowers` plugin.
 
@@ -201,10 +176,6 @@ Skills provide domain knowledge that agents and workflows load on demand — ref
 - **`postgresql-patterns`** — Schema design, indexing, query optimization, monitoring
 - **`postgis-patterns`** — Spatial queries, GeoDjango, GeoAlchemy2
 
-### Architecture & Design
-- **`agent-native-architecture`** — Agent-native app patterns (action parity, context injection, shared workspace)
-- **`frontend-design`** — Production-grade frontend interfaces
-
 ### Review
 - **`review-contract`** — Shared finding format preloaded by every review agent
 
@@ -216,14 +187,8 @@ Skills provide domain knowledge that agents and workflows load on demand — ref
 
 ### Content & Workflow
 - **`commit`** — Conventional commits with gitmoji, logical grouping, pre-commit handling
-- **`document-review`** — Structured document improvement
 - **`file-todos`** — File-based todo tracking
 - **`resolve-pr-parallel`** — Parallel PR comment resolution
-
-### Integrations
-- **`rclone`** — Cloud storage uploads (S3, R2, B2)
-- **`agent-browser`** — CLI browser automation via Vercel's agent-browser
-- **`gemini-imagegen`** — Image generation/editing with Google Gemini API
 
 ## MCP Servers
 
