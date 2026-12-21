@@ -36,10 +36,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The light gate skips a tool only when it cannot run, not when it fails.
 - Runner detection walks up to the nearest lockfile, so uv workspace members work.
 - In pipeline mode a plan is picked from `status: active`; `/workflows:plan` now writes `status: active` in single-service mode too.
-- A plan is marked completed only after finishing succeeds.
+- `/workflows:work` marks the input plan `completed` only after finishing succeeds.
 - Default-branch detection no longer assumes `main`.
 - `--non-interactive` never asks a question.
-- Dependency check edge cases.
+- The session-start dependency check warns when `python3` is missing, treats a superpowers prerelease (e.g. `7.1.0-rc1`) as older than the release, and treats a build-sha suffix as the release.
+- In pipeline mode without `--services`, a spec's `## Services` section limits brainstorm's spec copies and plan's split to the services it names; a named service that discovery did not find stops the run.
+- `/workflows:review` never asks in pipeline mode: a PR is checked out with `gh pr checkout`, not a worktree.
+- `/workflows:review` finds changed services by the service-discovery rules (uv workspaces, `services/*`), mapping each path to its nearest `pyproject.toml`.
+- `/workflows:review` follows the `setup` and `file-todos` skill files instead of invoking skills that disable model invocation.
+- The Review Context body of `py-micro-superpowers.local.md` reaches review agents as `<review_context>`.
+- `/deepen-plan` reads the legacy config file as a fallback.
+- `/resolve-todos` protects the same pipeline artifacts as `/workflows:review`.
+- `/workflows:work` passes the service path and `<focus_context>` to `python-lint`.
+- `migration-reviewer` answers `Not applicable (no migrations)` instead of `Go` when nothing is in scope.
+- `postgresql-reviewer`: the composite-index order rule allows a leading `ORDER BY` range column, and the uniqueness check looks for missing uniqueness, not for unique constraints without an index.
 
 ### Upgrading from 4.x
 Old names in `py-micro-superpowers.local.md` keep working: they are mapped or skipped with a one-line note, and the file is never rewritten except by `/setup`.

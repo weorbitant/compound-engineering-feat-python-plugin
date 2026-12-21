@@ -99,7 +99,7 @@ Each workflow command:
 |---------|-------------|
 | `/deepen-plan` | Enrich a plan with parallel research agents for each section |
 | `/reproduce-bug` | Reproduce a bug as a failing pytest test |
-| `/resolve-todos` | Resolve todos from plan files in parallel |
+| `/resolve-todos` | Resolve pending todo files under `todos/` in parallel |
 | `/triage` | Triage and prioritize issues |
 | `/report-bug` | Report a plugin bug |
 
@@ -237,7 +237,7 @@ Run `/setup` — it auto-detects your stack (Django, FastAPI, DRF, Celery, SQLAl
 
 Focus Gate logic lives in the `microservice-focus` skill, invoked once by each workflow command:
 
-- **Auto-detection** — discovers services via `*/pyproject.toml` at root level
+- **Auto-detection** — discovers services by the rules in [service-discovery.md](skills/microservice-focus/references/service-discovery.md): uv workspace members first, else `*/pyproject.toml` and `services/*/pyproject.toml`
 - **Focus Gate** — each workflow command prompts for relevant services (or accepts `--services`)
 - **Dependency-aware execution** — plans with `services:` YAML frontmatter execute in topological order (wavefront pattern)
 - **Per-service context** — loads each service's README, dependencies, and structure before acting
@@ -250,6 +250,8 @@ All workflow commands accept `--services` (skips the service prompt only) and `-
 ```bash
 /workflows:brainstorm --services order-service,payment-service --non-interactive "add cross-service event bus"
 ```
+
+Without `--services`, pipeline mode focuses every discovered service, except that a spec's `## Services` section limits the spec copies and the plan split to the services it names.
 
 ### Documentation Output
 
