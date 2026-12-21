@@ -14,7 +14,6 @@ disable-model-invocation: true
 This command takes an existing plan (from `/workflows:plan`) and enhances its tasks with parallel research agents. Each major element gets its own dedicated research sub-agent to find:
 - Best practices and industry patterns
 - Performance optimizations
-- UI/UX improvements (if applicable)
 - Quality enhancements and edge cases
 - Real-world implementation examples
 
@@ -47,9 +46,8 @@ First, read and parse the plan to identify each major section that can be enhanc
 - [ ] Each `### Task N` and its steps
 - [ ] Code examples and file references
 - [ ] Acceptance criteria
-- [ ] Any UI/UX components mentioned
 - [ ] Technologies/frameworks mentioned (Django, FastAPI, SQLAlchemy, Celery, Pydantic, etc.)
-- [ ] Domain areas (data models, APIs, UI, security, performance, etc.)
+- [ ] Domain areas (data models, APIs, security, performance, etc.)
 
 **Create a task manifest:**
 ```
@@ -75,11 +73,11 @@ ls "${CLAUDE_PLUGIN_ROOT}/skills/"
 # 2. Project-local skills
 ls .claude/skills/ 2>/dev/null
 
-# 3. Skills listed in workflow_skills.plan (py-micro-superpowers.local.md frontmatter);
+# 3. Skills listed in workflow_skills.plan (config frontmatter, see below);
 #    resolve each name against the three locations above, then "$CFG/skills/"
 ```
 
-Before resolving the `workflow_skills.plan` names, apply the "Applying this table" rules in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` (renamed → new name with a note, removed or unknown → skipped with a warning).
+Read the config by the "Config file" rule in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md`: `py-micro-superpowers.local.md`, or the legacy config file from that table when it does not exist. Before resolving the `workflow_skills.plan` names, apply the "Applying this table" rules in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` (renamed → new name with a note, removed or unknown → skipped with a warning).
 
 Do not crawl other installed plugins. Only the sources above are in scope.
 

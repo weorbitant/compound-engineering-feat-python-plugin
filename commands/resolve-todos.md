@@ -5,7 +5,7 @@ argument-hint: "[optional: specific todo ID or pattern]"
 disable-model-invocation: true
 ---
 
-Resolve all TODO comments using parallel processing.
+Resolve all pending todo files under `todos/` using parallel processing.
 
 ## Workflow
 
@@ -13,7 +13,7 @@ Resolve all TODO comments using parallel processing.
 
 Get all unresolved TODOs from the /todos/\*.md directory
 
-If any todo recommends deleting, removing, or gitignoring files in `docs/plans/`, skip it and mark it as `wont_fix`. These are py-micro-superpowers pipeline artifacts that are intentional and permanent.
+If any todo recommends deleting, removing, or gitignoring a protected artifact, skip it and mark it as `wont_fix`. These are py-micro-superpowers pipeline artifacts that are intentional and permanent. Protected artifacts are the paths in `/workflows:review` Step 6: `docs/plans/`, `docs/superpowers/plans/`, `docs/superpowers/specs/`, legacy `docs/solutions/`, and the same paths under each service (`{service}/docs/...`).
 
 ### 2. Plan
 
