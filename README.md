@@ -98,7 +98,7 @@ Each workflow command:
 | Command | Description |
 |---------|-------------|
 | `/deepen-plan` | Enrich a plan with parallel research agents for each section |
-| `/reproduce-bug` | Reproduce bugs using logs and code inspection |
+| `/reproduce-bug` | Reproduce a bug as a failing pytest test |
 | `/resolve_todo_parallel` | Resolve todos from plan files in parallel |
 | `/triage` | Triage and prioritize issues |
 | `/report-bug` | Report a plugin bug |
