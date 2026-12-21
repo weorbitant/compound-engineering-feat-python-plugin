@@ -29,13 +29,19 @@ The baseline reviewer's prompt comes from the installed superpowers plugin (7.1.
    - GitHub URL → extract PR number, then as above.
    - File path ending in `.md` → document review (plan or spec); see the doc-target rule in Step 7.
    - Empty → current branch.
-2. If the target is a PR and the current branch differs, switch via `gh pr checkout <num>` or use the `superpowers:using-git-worktrees` skill for an isolated worktree. In pipeline mode, use `gh pr checkout <num>` only (the worktree skill can ask for consent); if it fails, for example on a dirty working tree, stop and report the error.
+2. **Interactive mode:** if the target is a PR and the current branch differs, switch via `gh pr checkout <num>` or use the `superpowers:using-git-worktrees` skill for an isolated worktree.
+3. **Pipeline mode, PR target:** never switch the user's branch. Review the PR in a temporary detached worktree, created with plain git (not the worktree skill, which can ask):
+   1. If `git status --porcelain` prints anything, stop with the error `Working tree is not clean; commit or stash changes before a pipeline PR review.`
+   2. Fetch without touching the working tree, base first so `FETCH_HEAD` ends on the PR head: `git fetch origin <baseRefName>`, then `git fetch origin pull/<num>/head`.
+   3. `REVIEW_WT=$(mktemp -d "${TMPDIR:-/tmp}/pms-review-pr-<num>-XXXXXX")`, then `git worktree add --detach "$REVIEW_WT" FETCH_HEAD`.
+   4. Run every later step inside `$REVIEW_WT`: git commands with `git -C "$REVIEW_WT"`, file reads under it, and every agent prompt names `$REVIEW_WT` as the checkout to read. The diff (Steps 2 and 7) is against the merge base with `origin/<baseRefName>`.
+   5. The Output step removes it with `git worktree remove --force "$REVIEW_WT"`, also when the review fails or stops early.
 
 ## Step 2: Microservice Detection
 
-`<default-branch>` comes from the "Default branch" rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md`. List the changed paths with `git diff --name-only origin/<default-branch>...HEAD` (PR: `origin/<baseRefName>`). Map each path to its nearest ancestor directory below the repo root that holds a `pyproject.toml` (paths with none map to no service). Keep the directories that are services under that file's "Discovering services" rules; they are the changed services.
+`<default-branch>` comes from the "Default branch" rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md`. List the changed paths with `git diff --name-only origin/<default-branch>...HEAD` (PR: `origin/<baseRefName>`). Discover the services with that file's "Discovering services" rules, then map each path to its nearest ancestor directory that is a discovered service (paths under none map to no service). A nested `pyproject.toml` that is not a discovered service, such as `services/billing/tools/pyproject.toml`, does not hide its service: that path maps to `services/billing`. The mapped services are the changed services.
 
-If multiple services are changed, invoke the `microservice-focus` skill (forwarding `--services` and `--non-interactive` from `$ARGUMENTS` when present) to build a `<focus_context>` block scoped to those services. Per-service agent roster loading happens in Step 3.
+If multiple services are changed, invoke the `microservice-focus` skill (forwarding `--services` and `--non-interactive` from `$ARGUMENTS` when present) to build a `<focus_context>` block scoped to those services. In pipeline mode without `--services`, pass the changed services as `--services <svc-a>,<svc-b>`, so the block covers only them rather than every discovered service. Per-service agent roster loading happens in Step 3.
 
 ## Step 3: Load Reviewer Roster
 
@@ -86,7 +92,7 @@ These are living pipeline artifacts. Do not create todos for their removal.
 
 ## Step 7: Dispatch reviewers
 
-1. **Diff range.** PR: `BASE_SHA=$(git merge-base origin/<baseRefName> HEAD)` after checkout, `HEAD_SHA=$(git rev-parse HEAD)`. Branch: `BASE_SHA=$(git merge-base origin/<default-branch> HEAD)`, `HEAD_SHA=$(git rev-parse HEAD)`. Review `BASE_SHA...HEAD_SHA`.
+1. **Diff range.** PR: `BASE_SHA=$(git merge-base origin/<baseRefName> HEAD)` after checkout (in pipeline mode, run inside `$REVIEW_WT`), `HEAD_SHA=$(git rev-parse HEAD)`. Branch: `BASE_SHA=$(git merge-base origin/<default-branch> HEAD)`, `HEAD_SHA=$(git rev-parse HEAD)`. Review `BASE_SHA...HEAD_SHA`.
 2. **Contract.** Read `${CLAUDE_PLUGIN_ROOT}/skills/review-contract/SKILL.md` and keep its body (below the frontmatter).
 3. **Baseline template.** Do not load the `superpowers:requesting-code-review` skill. Find upstream's template directly:
 
@@ -144,6 +150,8 @@ By default, write findings inline in the final report as a categorized list (P1/
 With `--todos`, also Read `${CLAUDE_PLUGIN_ROOT}/skills/file-todos/SKILL.md` and follow it (the skill has `disable-model-invocation: true`, so do not invoke it with the Skill tool) to create one todo file per merged finding under `todos/`, using the standard naming `{issue_id}-pending-{priority}-{description}.md`. Never write todo files in pipeline mode unless `--todos` is present.
 
 ## Output
+
+If Step 1 created `$REVIEW_WT` (pipeline PR review), run `git worktree remove --force "$REVIEW_WT"` first, including when an earlier step failed or stopped; report the failure after the cleanup.
 
 Summarize:
 - PR/branch reviewed.

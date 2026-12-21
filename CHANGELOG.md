@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In pipeline mode a plan is picked from `status: active`; `/workflows:plan` now writes `status: active` in single-service mode too.
 - `/workflows:work` marks the input plan `completed` only after finishing succeeds.
 - Default-branch detection no longer assumes `main`.
+- `/workflows:review` in pipeline mode reviews a PR in a temporary detached worktree instead of switching the user's branch, and stops on a dirty tree.
+- `/workflows:review` maps changed paths to discovered services, so a nested `pyproject.toml` no longer hides its service, and in pipeline mode scopes `<focus_context>` to the changed services.
 - `--non-interactive` never asks a question.
 - The session-start dependency check warns when `python3` is missing, treats a superpowers prerelease (e.g. `7.1.0-rc1`) as older than the release, and treats a build-sha suffix as the release.
 - In pipeline mode without `--services`, a spec's `## Services` section limits brainstorm's spec copies and plan's split to the services it names; a named service that discovery did not find stops the run.
