@@ -161,7 +161,9 @@ migrations.AlterField(
 )
 ```
 
-On a large table, do step 3 with the CHECK / `SET NOT NULL` sequence above.
+On a large table, do step 3 with the CHECK / `SET NOT NULL` sequence above. In Django that
+means `RunSQL` inside `SeparateDatabaseAndState` (state: the `AlterField`), because a plain
+`AlterField` emits `SET NOT NULL` directly.
 Alembic: `op.add_column(..., nullable=True)` → backfill revision →
 `op.alter_column(..., nullable=False)`.
 
