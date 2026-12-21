@@ -4,7 +4,7 @@
 
 Apply these rules in order and stop at the first that yields services:
 
-1. **uv workspace.** If the root `pyproject.toml` has `[tool.uv.workspace].members`, those globs are the services. Workspace dependencies come from `[tool.uv.sources]` entries with `workspace = true`.
+1. **uv workspace.** If the root `pyproject.toml` has `[tool.uv.workspace]`, its `members` list holds globs (e.g. `"packages/*"`), not service names. Expand each glob relative to the repo root, keep only directories that contain a `pyproject.toml`, then drop every directory matched by a glob or path in the optional `exclude` list (a directory matching both is excluded). The workspace root itself is not a service.
 2. **Directory scan.** Otherwise use `Glob("*/pyproject.toml")` plus `Glob("services/*/pyproject.toml")`.
 
 Strip the `/pyproject.toml` suffix to get the service name and path:
@@ -38,7 +38,7 @@ For each discovered service:
 To detect that service-b depends on service-a:
 
 1. Build a list of all package names from the focused services (read from each `pyproject.toml`'s `name` field).
-2. For each focused service, scan its `dependencies` list for entries that match another focused service's package name.
+2. For each focused service, scan its `dependencies` list for entries that match another focused service's package name. In a uv workspace, also read the service's `[tool.uv.sources]` table: each entry `<pkg> = { workspace = true }` means `<pkg>` comes from the workspace member with that package name, not from an index; record a dependency on that member.
 3. Record the dependency: "service-b depends on service-a".
 4. Optionally infer the reason by reading the depending service's import statements or recent commits — leave blank if unknown.
 

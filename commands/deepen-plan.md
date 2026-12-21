@@ -101,9 +101,9 @@ For each skill discovered:
 
 For each skill that matches, spawn a separate sub-agent and instruct it to USE that skill.
 
-For each matched skill:
+For each matched skill, dispatch one Agent tool call with `subagent_type: "general-purpose"` and this prompt:
 ```
-Task general-purpose: "You have the [skill-name] skill available at [skill-path].
+You have the [skill-name] skill available at [skill-path].
 
 YOUR JOB: Use this skill on the plan.
 
@@ -117,10 +117,10 @@ YOUR JOB: Use this skill on the plan.
 
 4. Return the skill's full output
 
-The skill tells you what to do - follow it. Execute the skill completely."
+The skill tells you what to do - follow it. Execute the skill completely.
 ```
 
-**Spawn the skill sub-agents in PARALLEL:**
+**Spawn the skill sub-agents in PARALLEL** (all Agent calls in a single message):
 - 1 sub-agent per matched skill
 - Each sub-agent reads and uses its assigned skill
 
@@ -130,12 +130,10 @@ The skill tells you what to do - follow it. Execute the skill completely."
 3. Applies the skill to the plan
 4. Returns whatever the skill produces (code, recommendations, patterns, reviews, etc.)
 
-**Example spawns:**
-```
-Task general-purpose: "Use the django-patterns skill at ${CLAUDE_PLUGIN_ROOT}/skills/django-patterns. Read SKILL.md and apply it to: [Django tasks of plan]"
+**Example spawns** (two Agent calls, both `subagent_type: "general-purpose"`):
 
-Task general-purpose: "Use the security-patterns skill at .claude/skills/security-patterns. Read SKILL.md and apply it to: [full plan]"
-```
+- Prompt: "Use the django-patterns skill at `${CLAUDE_PLUGIN_ROOT}/skills/django-patterns`. Read SKILL.md and apply it to: [Django tasks of plan]"
+- Prompt: "Use the security-patterns skill at `.claude/skills/security-patterns`. Read SKILL.md and apply it to: [full plan]"
 
 Skip skills with no match to the plan; relevance beats volume.
 
@@ -145,17 +143,17 @@ Skip skills with no match to the plan; relevance beats volume.
 For each task (or group of related tasks) in the plan, spawn dedicated sub-agents to research improvements. Use the Explore agent type for open-ended research.
 </thinking>
 
-**For each identified task, launch parallel research:**
+**For each identified task, launch parallel research:** one Agent tool call per task, all in a single message, with `subagent_type: "Explore"` and this prompt:
 
 ```
-Task Explore: "Research best practices, patterns, and real-world examples for: [task topic].
+Research best practices, patterns, and real-world examples for: [task topic].
 [<focus_context> block, multi-service plans only]
 Find:
 - Industry standards and conventions
 - Performance considerations
 - Common pitfalls and how to avoid them
 - Documentation and tutorials
-Return concrete, actionable recommendations."
+Return concrete, actionable recommendations.
 ```
 
 **Also use Context7 MCP for framework documentation:**
@@ -179,8 +177,8 @@ Discover the in-scope agents and run those relevant to the plan's technologies a
 **Step 1: Discover agents (scoped)**
 
 ```bash
-# 1. This plugin's agents (review/, research/, design/ only; skip workflow/)
-find "${CLAUDE_PLUGIN_ROOT}/agents/review" "${CLAUDE_PLUGIN_ROOT}/agents/research" "${CLAUDE_PLUGIN_ROOT}/agents/design" -name "*.md"
+# 1. This plugin's agents (review/ and research/ only; skip workflow/)
+find "${CLAUDE_PLUGIN_ROOT}/agents/review" "${CLAUDE_PLUGIN_ROOT}/agents/research" -name "*.md"
 
 # 2. Project-local agents
 find .claude/agents -name "*.md" 2>/dev/null
@@ -194,15 +192,15 @@ Plugin agents are dispatched by their namespaced name `py-micro-superpowers:<dir
 
 **Step 3: Launch the relevant agents in parallel**
 
-Match agents to the plan's Tech Stack and task content (e.g. `fastapi-reviewer` for FastAPI tasks, `migration-reviewer` for schema changes; the cross-cutting `architecture-strategist`, `security-sentinel`, `performance-oracle` and `code-simplicity-reviewer` usually apply). Launch all selected agents in a SINGLE message with multiple Agent tool calls:
+Match agents to the plan's Tech Stack and task content (e.g. `fastapi-reviewer` for FastAPI tasks, `migration-reviewer` for schema changes; the cross-cutting `architecture-strategist`, `security-sentinel`, `performance-oracle` and `code-simplicity-reviewer` usually apply). Launch all selected agents in a SINGLE message with multiple Agent tool calls. Each call uses `subagent_type: "py-micro-superpowers:<dir>:<agent-name>"` for a plugin agent (e.g. `py-micro-superpowers:review:architecture-strategist`) or `subagent_type: "<name>"` for a project agent, with this prompt:
 
 ```
-Agent py-micro-superpowers:[dir]:[agent-name]: "Review this plan using your expertise. Apply all your checks and patterns. Plan content: [full plan content]
+Review this plan using your expertise. Apply all your checks and patterns. Plan content: [full plan content]
 
-<focus_context>[from microservice-focus, multi-service plans only]</focus_context>"
+<focus_context>[from microservice-focus, multi-service plans only]</focus_context>
 ```
 
-**Step 4: Also run research agents** (`py-micro-superpowers:research:best-practices-researcher`, `py-micro-superpowers:research:git-history-analyzer`, `py-micro-superpowers:research:repo-research-analyst`) for relevant plan tasks, with the same `<focus_context>` block.
+**Step 4: Also run research agents** as Agent calls with these `subagent_type` values (`py-micro-superpowers:research:best-practices-researcher`, `py-micro-superpowers:research:git-history-analyzer`, `py-micro-superpowers:research:repo-research-analyst`) for relevant plan tasks, with the same `<focus_context>` block.
 
 ### 5. Wait for ALL Agents and Synthesize Everything
 

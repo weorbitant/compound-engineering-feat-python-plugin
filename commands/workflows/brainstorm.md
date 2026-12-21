@@ -33,7 +33,7 @@ If no config exists or no `workflow_skills` key is present, proceed without addi
 Invoke the `microservice-focus` skill. It will:
 
 - Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present). `--services` skips the service prompt; `--non-interactive` puts the skill in pipeline mode, with no `AskUserQuestion`.
-- Otherwise discover services via `Glob("*/pyproject.toml")` and prompt the user via `AskUserQuestion` if multiple services exist.
+- Without `--services`, discover services (see the skill's discovery rules). Outside pipeline mode, prompt via `AskUserQuestion` if multiple services exist; in pipeline mode, use every discovered service without asking.
 - Return the list of focused services + a `<focus_context>` block.
 
 In single-service mode, the skill returns an empty service list and empty focus context. Skip Step 4.
@@ -66,12 +66,14 @@ The superpowers skill drives the rest of the conversation: it draws out intent, 
 
 ### Light gate
 
-The three build outcomes write code without `/workflows:work`'s quality gate, so check it here. For each service with changed files (map `git status --porcelain` paths to their `*/pyproject.toml` directories; the repo root in single-service mode), run each command inside the service directory as `bash -c 'cd {path} && <runner> <cmd>'`. `{path}` is the service's path from `<focus_context>` (the repo root in single-service mode); `<runner>` is `uv run` if `{path}/uv.lock` exists, `poetry run` if `{path}/poetry.lock` exists or `{path}/pyproject.toml` has `[tool.poetry]`, and nothing otherwise. `<cmd>` is, in order:
+The three build outcomes write code without `/workflows:work`'s quality gate, so check it here. Gate every service with changed files, focused or not: map each `git status --porcelain` path to its nearest ancestor directory below the repo root that holds a `pyproject.toml` (paths with none map to the repo root; the repo root in single-service mode). That directory, relative to the repo root, is `{path}`; for a focused service it equals the service's path in `<focus_context>`. Run each command inside it as `bash -c 'cd {path} && <runner> <cmd>'`, where `<runner>` is `uv run` if `{path}/uv.lock` exists, `poetry run` if `{path}/poetry.lock` exists or `{path}/pyproject.toml` has `[tool.poetry]`, and nothing otherwise. `<cmd>` is, in order:
 
 1. `ruff check`
 2. `ruff format --check`
 3. `mypy .`, or the type checker the project configures
 4. `pytest -q`
+
+Before running a tool (`ruff`, `mypy` or the configured type checker, `pytest`) in a service, check it is installed there. Skip it if `{path}/pyproject.toml` declares it in none of its dependency tables (`[project]` `dependencies` or `optional-dependencies`, `[dependency-groups]`, `[tool.poetry.dependencies]`, `[tool.poetry.group.<name>.dependencies]`), or if `bash -c 'cd {path} && <runner> <tool> --version'` fails. A skipped tool is not a failure: print one note line, e.g. `[service-a] mypy skipped: not installed`, and go on.
 
 Report pass/fail per service with the failing output. Don't auto-fix, and don't ask (pipeline mode included); the user decides what to do next.
 
@@ -93,12 +95,18 @@ Run this step whenever brainstorming wrote a file under `docs/superpowers/specs/
    - **lib-common**: Shared DTOs used by both services
    ```
 
-4. Commit the split by path, so nothing else already staged goes in with it:
+4. Commit the split by path, so nothing else already staged goes in with it. Use `git rm` only if the root spec was committed; an untracked spec gets a plain `rm` and stays out of the commit pathspec:
 
    ```bash
-   git rm -q -- <root spec>
-   git add -- <per-service copies>
-   git commit -m "docs: split spec per service" -- <root spec> <per-service copies>
+   if git ls-files --error-unmatch -- <root spec> >/dev/null 2>&1; then
+     git rm -q -- <root spec>
+     git add -- <per-service copies>
+     git commit -m "docs: split spec per service" -- <root spec> <per-service copies>
+   else
+     rm -- <root spec>
+     git add -- <per-service copies>
+     git commit -m "docs: split spec per service" -- <per-service copies>
+   fi
    ```
 
 In single-service mode (Step 2 returned empty service list), this entire step is skipped — the root-level spec is the final artifact.

@@ -31,7 +31,7 @@ Read `py-micro-superpowers.local.md` in the project root (or the legacy config f
 Invoke the `microservice-focus` skill. It will:
 
 - Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present). `--services` skips the service prompt; `--non-interactive` puts the skill in pipeline mode, with no `AskUserQuestion`.
-- Otherwise discover services via `Glob("*/pyproject.toml")` and prompt the user via `AskUserQuestion` if multiple services exist.
+- Without `--services`, discover services (see the skill's discovery rules). Outside pipeline mode, prompt via `AskUserQuestion` if multiple services exist; in pipeline mode, use every discovered service without asking.
 - Return the list of focused services + a `<focus_context>` block.
 
 In single-service mode, the skill returns an empty service list and empty focus context. Skip Step 4.
@@ -76,7 +76,7 @@ If Step 2 returned a non-empty service list, **after the superpowers skill retur
    - **`**Spec:**` pointer** — rewrite it to that service's spec copy (`{service}/docs/superpowers/specs/...`) when one exists; otherwise keep the original path.
    - **`**Goal:**` and `**Architecture:**`** — copy from the root plan.
    - **`## Global Constraints`** — copy verbatim, then add two lines for this service:
-     - `- Test command (whole suite, run from repo root): bash -c 'cd {service} && <runner> pytest'`, where `<runner>` is `uv run` if `{service}/uv.lock` exists, `poetry run` if `{service}/poetry.lock` exists or `{service}/pyproject.toml` has `[tool.poetry]`, and nothing otherwise (bare `pytest`).
+     - `- Test command (whole suite, run from repo root): bash -c 'cd {path} && <runner> pytest'`, where `{path}` is the service's directory from the `<focus_context>` block (e.g. `services/billing`) and `<runner>` is `uv run` if `{path}/uv.lock` exists, `poetry run` if `{path}/poetry.lock` exists or `{path}/pyproject.toml` has `[tool.poetry]`, and nothing otherwise (bare `pytest`).
      - `- Service: {service} ({path}); stack: {stack}; depends on: {deps or none}`, taken from the `<focus_context>` block.
 
      superpowers copies everything above the first `### Task` heading into each task brief, so every implementer and reviewer gets these lines. The test command is one argv (executors run it without a shell), hence `bash -c`.

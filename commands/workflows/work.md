@@ -14,6 +14,8 @@ This command is a wrapper around the two superpowers executors, `superpowers:sub
 
 If empty, ask the user for a plan path (typically under `docs/superpowers/plans/` or `{service}/docs/superpowers/plans/`). Do not proceed without one.
 
+**Pipeline mode** (`--non-interactive` in `$ARGUMENTS`) never asks. With no plan path, it picks the newest plan in `docs/superpowers/plans/*.md` whose frontmatter has `status: active` (newest by the `YYYY-MM-DD-` filename prefix; on a tie, the latest commit date from `git log -1 --format=%ct -- <path>`) and prints `Using plan: <path>`. If there is none, it stops with the error `No active plan under docs/superpowers/plans/; pass a plan path.`
+
 ## Prerequisites
 
 If the `superpowers:subagent-driven-development` or `superpowers:executing-plans` skill is not available, halt and instruct the user:
@@ -28,12 +30,12 @@ Read `py-micro-superpowers.local.md` (or the legacy config file listed in `${CLA
 
 ## Step 2: Microservice Focus + Execution Order
 
-**Ship-only check (first):** if the input plan is a root plan (its frontmatter has `services:`) and every listed `{service}/docs/superpowers/plans/<same filename>` has `status: completed`, there is nothing left to execute. Skip the rest of Step 2 and Step 3 (ship-only run) and go to Step 4. On this path the focused services are the root plan's `services:` keys: build the `<focus_context>` block from them and their `depends_on`, and use it for Step 4.
+**Ship-only check (first):** if the input plan is a root plan (its frontmatter has `services:`) and every listed `{service}/docs/superpowers/plans/<same filename>` has `status: completed`, there is nothing left to execute. Skip the rest of Step 2 and Step 3 (ship-only run) and go to Step 4. On this path the focused services are the root plan's `services:` keys: build the `<focus_context>` block from them and their `depends_on`, and use it for Step 4. No worktree is created this run, so in pipeline mode the base branch for Step 5 is the repo's default branch: `git symbolic-ref --short refs/remotes/origin/HEAD` with the leading `origin/` removed. If that fails (no `origin/HEAD`), stop and report instead of guessing.
 
 Invoke the `microservice-focus` skill. It will:
 
 - Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present). `--services` skips the service prompt; `--non-interactive` puts the skill in pipeline mode, with no `AskUserQuestion`.
-- Otherwise discover services via `Glob("*/pyproject.toml")` and prompt the user via `AskUserQuestion` if multiple services exist.
+- Without `--services`, discover services (see the skill's discovery rules). Outside pipeline mode, prompt via `AskUserQuestion` if multiple services exist; in pipeline mode, use every discovered service without asking.
 - Return the list of focused services + a `<focus_context>` block.
 
 **Pipeline mode** (`--non-interactive` in `$ARGUMENTS`): no step of this command calls `AskUserQuestion`. Where a step below would ask, it takes the stated default or stops and reports. `--services` alone only skips the service prompt; every other question is still asked.
@@ -119,7 +121,7 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
 2. **Optional Reviewer Agents** — for risky or large changes, read `review_agents` from `py-micro-superpowers.local.md`. If present, clean and resolve the roster with the same rules as `/workflows:review` Step 3 (skip `python-lint` with a note, map 4.x names through the agent rows of `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` and deduplicate, resolve plugin agents to `py-micro-superpowers:<dir>:<name>` from `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` and project `.claude/agents/<name>.md` agents to `<name>`, warn on and drop unknown names), then dispatch each with the Agent tool using that `subagent_type`, in parallel in one message, with the `<focus_context>` block when built. Present findings; address critical ones before proceeding.
 
 3. **Final Validation Checklist** — all must be true:
-   - [ ] Every executor final message reports all tasks complete and no open Critical/Important findings
+   - [ ] Every executor final message reports all tasks complete and no open Critical/Important findings (only when Step 3 ran executors; on the ship-only path no executor ran, so this item does not apply)
    - [ ] Full test suite passes (not just the tests added)
    - [ ] Linting passes with zero warnings
    - [ ] Pre-commit hooks pass on all changed files
@@ -140,11 +142,9 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
 
 5. **Mark per-service plans done** — once the checks above pass, set `status: completed` (from `active`) in the frontmatter of every per-service plan whose tasks this run completed. This happens before the `--no-ship` stop, so it applies to normal and `--no-ship` runs.
 
-6. **Mark the input plan done** — unless `--no-ship` was passed, set `status: completed` (from `active`) in the input plan's frontmatter.
+6. **Commit the gate's changes** — if Steps 4.1–4.5 changed any files (test/lint/pre-commit fixes, plan status), commit them by path: `git add <paths>` then `git commit -m "<conventional message>" -- <paths>`. Hooks stay on; never `--no-verify`. Finishing pushes only committed work.
 
-7. **Commit the gate's changes** — if Steps 4.1–4.6 changed any files (test/lint/pre-commit fixes, plan status), commit them by path: `git add <paths>` then `git commit -m "<conventional message>" -- <paths>`. Hooks stay on; never `--no-verify`. Finishing pushes only committed work.
-
-8. **`--no-ship` boundary** — If `--no-ship` was passed, stop here and report; do not run Step 5.
+7. **`--no-ship` boundary** — If `--no-ship` was passed, stop here and report; do not run Step 5.
 
 ## Step 5: Finish
 
@@ -154,7 +154,7 @@ Prerequisite: Step 4 quality gate passed. If not, return to Step 4. Never skip p
    - the deferred items and rulings collected in Step 3, for its "Deferred items" PR section;
    - the PR body content below (Summary, Testing, and the Post-Deploy Monitoring & Validation section from Step 4.4), to put in the PR description;
    - "Step 4 already ran the full suite per service; for your test step use these commands, not a root `pytest`:" followed by each focused service's test command from its plan header (single-service: the plan header's test command, or the repo-root `<runner> pytest` fallback from Step 4.1);
-   - in pipeline mode: "choose: push and create a PR; do not ask", plus the base branch the worktree was created from.
+   - in pipeline mode: "choose: push and create a PR; do not ask", plus the base branch: the one the worktree was created from, or on the ship-only path the default branch from Step 2.
 
    ```markdown
    ## Summary
@@ -183,4 +183,6 @@ Prerequisite: Step 4 quality gate passed. If not, return to Step 4. Never skip p
      - `No additional operational monitoring required: <reason>`
    ```
 
-2. **Notify user** — summarize what shipped, link to the PR (if one was created), list the deferred items, and note any follow-ups.
+2. **Mark the input plan done** — only after finishing reports success (merged locally, or pushed with a PR created). In the checkout finishing leaves you in, set `status: completed` (from `active`) in the input plan's frontmatter and commit it by path (`git commit -m "docs: mark plan <name> completed" -- <input plan>`; hooks stay on). If a PR was created, `git push` so the PR carries the commit. If finishing kept the branch, discarded it, or failed, leave the input plan `active`. `--no-ship` runs never reach this step, so they never mark it.
+
+3. **Notify user** — summarize what shipped, link to the PR (if one was created), list the deferred items, and note any follow-ups.
