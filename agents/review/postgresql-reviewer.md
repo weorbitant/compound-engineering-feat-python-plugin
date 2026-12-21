@@ -47,8 +47,8 @@ When reviewing database-related code, systematically evaluate each of these area
   - :white_check_mark: PASS: Composite index on `(status, created_at)` matching the query pattern
 - Partial indexes for common filtered subsets:
   - :white_check_mark: PASS: `CREATE INDEX idx_orders_active ON orders(created_at) WHERE status = 'active'`
-- Verify composite index column order: equality columns first. Then either (A) the `ORDER BY` column, then the range column (index gives the order, range is only a filter; best with `ORDER BY ... LIMIT` when the range keeps most rows), or (B) the range column (range bounds the scan, PostgreSQL sorts the result; best when the range is selective). A sort column placed after a range column never avoids the Sort step. "Most selective first" is wrong when that column takes a range. PG 18 skip scan helps only when an omitted leading column has few distinct values; do not rely on it
-- Flag unique constraints without corresponding unique indexes
+- Verify composite index column order: equality columns first. Then either (A) the `ORDER BY` column, then the range column (index gives the order, range is only a filter; best with `ORDER BY ... LIMIT` when the range keeps most rows), or (B) the range column (range bounds the scan, PostgreSQL sorts the result; best when the range is selective). A sort column placed after a range column never avoids the Sort step. "Most selective first" is wrong when that column takes a range, unless the range column is itself the leading `ORDER BY` column. PG 18 skip scan helps only when an omitted leading column has few distinct values; do not rely on it
+- Flag missing uniqueness: code that assumes a column (set) is unique (`get()`, upsert `ON CONFLICT`, dedupe logic) with no unique constraint or unique index behind it. A `UNIQUE` constraint always creates its index
 - Check for indexes on foreign key columns (PostgreSQL does not auto-create these)
 - Random UUID (v4) primary keys on high-insert tables fragment the B-tree: suggest UUIDv7 (`uuidv7()` on PG 18+, `uuid.uuid7()` on Python 3.14+); see `schema-indexing.md`
 

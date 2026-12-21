@@ -264,7 +264,7 @@ CREATE UNIQUE INDEX idx_users_active_email ON users (email)
 Equality-filtered columns always go first. Only the equality columns plus the first range
 column narrow the part of the index that is scanned; conditions on later columns are checked
 in the index, not used to seek. "Most selective first" is the wrong rule when that column is
-filtered by a range.
+filtered by a range, unless the range column is itself the leading `ORDER BY` column.
 
 An index returns rows in its column order, so after a range column rows come out ordered by
 (range column, next column). A sort column avoids the `Sort` step only when every column

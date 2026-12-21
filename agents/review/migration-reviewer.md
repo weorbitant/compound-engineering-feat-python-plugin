@@ -120,7 +120,7 @@ Then append the `## Go/No-Go` section below, after the contract's "Declined to j
 
 ```
 ## Go/No-Go
-**Decision:** Go | No-Go | Go with conditions
+**Decision:** Go | No-Go | Go with conditions | Not applicable (no migrations)
 - <one line per condition or blocking reason, referencing finding titles>
 Deploy order: <service> (expand) → <consumer>, <consumer> → <service> (contract)
 ```
@@ -129,7 +129,7 @@ Deploy order: <service> (expand) → <consumer>, <consumer> → <service> (contr
 - **Go with conditions** when there are Important findings but no Critical ones, or when it can ship once listed steps are done (e.g. run the baseline SQL, deploy in the stated order).
 - **Go** only with no Critical or Important findings in sections 1–4.
 - Include the `Deploy order:` line only for multi-service changes; list services in safe deploy order.
-- With no migration or data change in scope, write `**Decision:** Go` and `- No migration or data changes reviewed`.
+- With no migration or data change in scope, write `**Decision:** Not applicable (no migrations)` and `- No migration or data changes reviewed`; never `Go`.
 
 ## Verifying Version-Specific Behavior
 
