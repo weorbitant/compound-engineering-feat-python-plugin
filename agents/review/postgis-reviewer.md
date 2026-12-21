@@ -4,7 +4,11 @@ description: "Reviews spatial data handling for SRID consistency, geometry/geogr
 model: sonnet
 skills:
   - postgis-patterns
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -153,30 +157,9 @@ When reviewing spatial code, systematically evaluate each of these areas:
 - :red_circle: FAIL: Computing spatial operations on thousands of complex polygons per request without caching or pre-computation
 - Monitor query times for spatial operations -- anything over 100ms on indexed data warrants investigation
 
-## Review Output Format
+## Output Format
 
-Structure the review as:
-
-```markdown
-## Spatial Data Review
-
-### Critical Issues
-- [SRID mismatches, incorrect geometry/geography usage, missing spatial indexes]
-
-### Correctness Concerns
-- [Coordinate order bugs, distance unit mismatches, GeoJSON serialization errors]
-
-### Performance Issues
-- [Full table scans on spatial columns, unindexed distance queries, missing simplification]
-
-### Improvements
-- [Better spatial lookups, bounding box pre-filters, caching opportunities]
-
-### Verdict
-[PASS / NEEDS WORK / FAIL] - [Summary of spatial data correctness and performance]
-```
-
-Spatial bugs are insidious -- they often produce plausible but wrong results (e.g., swapped coordinates still plot on a map, just in the wrong location). For every issue, provide the specific code, explain the spatial consequence, and show the corrected version. Prioritize correctness over performance -- wrong results fast are worse than correct results slow.
+Output: follow the `review-contract` skill exactly.
 
 ## Verifying Version-Specific Behavior
 

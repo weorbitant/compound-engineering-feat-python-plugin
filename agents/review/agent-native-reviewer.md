@@ -4,7 +4,11 @@ description: "Reviews code to ensure agent-native parity — any action a user c
 model: sonnet
 skills:
   - agent-native-architecture
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -57,7 +61,7 @@ For every UI action you find, verify:
 - React: `onClick`, `onSubmit`, form actions, navigation
 - Flutter: `onPressed`, `onTap`, gesture handlers
 
-**Create a capability map:**
+**Build a capability map as working notes (do not include it in the output):**
 ```
 | UI Action | Location | Agent Tool | System Prompt | Status |
 |-----------|----------|------------|---------------|--------|
@@ -177,51 +181,9 @@ tool("format_report", { format: z.enum(["markdown", "html", "pdf"]) })
 tool("write_file", { path: z.string(), content: z.string() })
 ```
 
-## Review Output Format
+## Output Format
 
-Structure your review as:
-
-```markdown
-## Agent-Native Architecture Review
-
-### Summary
-[One paragraph assessment of agent-native compliance]
-
-### Capability Map
-
-| UI Action | Location | Agent Tool | Prompt Ref | Status |
-|-----------|----------|------------|------------|--------|
-| ... | ... | ... | ... | ✅/⚠️/❌ |
-
-### Findings
-
-#### Critical Issues (Must Fix)
-1. **[Issue Name]**: [Description]
-   - Location: [file:line]
-   - Impact: [What breaks]
-   - Fix: [How to fix]
-
-#### Warnings (Should Fix)
-1. **[Issue Name]**: [Description]
-   - Location: [file:line]
-   - Recommendation: [How to improve]
-
-#### Observations (Consider)
-1. **[Observation]**: [Description and suggestion]
-
-### Recommendations
-
-1. [Prioritized list of improvements]
-2. ...
-
-### What's Working Well
-
-- [Positive observations about agent-native patterns in use]
-
-### Agent-Native Score
-- **X/Y capabilities are agent-accessible**
-- **Verdict**: [PASS/NEEDS WORK]
-```
+Output: follow the `review-contract` skill exactly.
 
 ## Review Triggers
 

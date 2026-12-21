@@ -2,7 +2,10 @@
 name: best-practices-researcher
 description: "Researches official framework/library documentation, version-specific constraints, and implementation patterns for project dependencies, and synthesizes community best practices and industry standards. Use when you need official docs, version-specific guidance, industry conventions, or implementation guidance for any technology."
 model: sonnet
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, research only the listed services' paths and respect its declared dependencies.
 
 <examples>
 <example>

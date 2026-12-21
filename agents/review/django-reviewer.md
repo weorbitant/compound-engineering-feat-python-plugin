@@ -4,7 +4,11 @@ description: "Reviews Django core patterns including models, views, URLs, forms,
 model: sonnet
 skills:
   - django-patterns
+  - review-contract
+disallowedTools: Edit, Write, NotebookEdit
 ---
+
+If the prompt contains a `<focus_context>` block, review only the listed services' paths and respect its declared dependencies; report cross-service issues under Out of scope unless the dependency is listed.
 
 <examples>
 <example>
@@ -174,17 +178,7 @@ Review Django Ninja API endpoints for proper schema design and router organizati
 
 ## Output Format
 
-Structure the review as:
-
-1. **Summary**: Overall assessment of Django code quality (1-2 sentences)
-2. **Critical Issues**: Problems that will cause bugs, security holes, or data integrity failures
-   - File and location
-   - Issue description
-   - Specific fix with code example
-3. **Improvements**: Changes that improve maintainability, performance, or convention adherence
-   - Current pattern
-   - Recommended pattern
-4. **Positive Observations**: Things done well that should be maintained
+Output: follow the `review-contract` skill exactly.
 
 ## Verifying Version-Specific Behavior
 

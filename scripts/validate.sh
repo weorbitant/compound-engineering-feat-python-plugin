@@ -185,6 +185,20 @@ fi
 # 13. Dependency-check hook behaves (installed_plugins.json parsing, JSON output)
 bash scripts/tests/check-dependencies.test.sh >/dev/null || err "scripts/tests/check-dependencies.test.sh failed"
 
+# 14. Review/research agents: read-only (disallowedTools), focus_context preamble,
+#     review agents preload the review-contract skill
+for f in agents/review/*.md agents/research/*.md; do
+  fm=$(awk 'NR==1&&/^---$/{inf=1;next} inf&&/^---$/{exit} inf{print}' "$f")
+  dt=$(printf '%s\n' "$fm" | grep -m1 '^disallowedTools:')
+  case "$dt" in *Edit*Write*) ;; *) err "$f: frontmatter needs 'disallowedTools:' listing Edit and Write" ;; esac
+  grep -q '<focus_context>' "$f" || err "$f: body must mention <focus_context>"
+  case "$f" in
+    agents/review/*)
+      printf '%s\n' "$fm" | grep -Eq '^skills:[[:space:]]*review-contract|^[[:space:]]+-[[:space:]]*review-contract[[:space:]]*$' \
+        || err "$f: frontmatter skills must include review-contract" ;;
+  esac
+done
+
 if [ "$fail" -ne 0 ]; then
   echo; echo "Validation FAILED." >&2; exit 1
 fi
