@@ -71,6 +71,7 @@ Old names in `py-micro-superpowers.local.md` keep working: they are mapped or sk
 - Command `resolve_parallel`: removed; use `superpowers:dispatching-parallel-agents`.
 - Config file `compound-engineering.local.md`: now `py-micro-superpowers.local.md` (the old file is still read as a fallback).
 - Agents are dispatched as `py-micro-superpowers:<dir>:<name>`; roster entries stay bare names.
+- `/setup` no longer writes `plan_review_agents`, `frameworks` or `database`. Older configs may keep these keys; they are ignored.
 - Run `/setup` to refresh the roster.
 
 ## [4.4.0] - 2026-12-21

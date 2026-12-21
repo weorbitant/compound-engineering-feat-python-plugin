@@ -26,7 +26,7 @@ Never edit the user's config file while applying the table (only `/setup` rewrit
 
 **Config file.** Read `py-micro-superpowers.local.md`. If it does not exist but the legacy config file from the table does, read that instead; the schema is the same.
 
-**`review_agents` / `plan_review_agents` (Kind = agent).** Before resolving roster names to a `subagent_type`:
+**`review_agents` (Kind = agent).** Before resolving roster names to a `subagent_type`:
 
 1. A name whose "Now" is another agent is replaced by that agent. Print one line: `Roster: <old> → <new> (renamed in 5.0.0)`.
 2. A name whose "Now" starts with "removed" is dropped. Print one line: `Roster: <old> skipped (removed in 5.0.0)`.

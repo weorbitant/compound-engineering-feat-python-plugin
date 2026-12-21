@@ -14,7 +14,7 @@ Detection rules, agent computation, workflow skill mapping, and output template:
 
 Read `py-micro-superpowers.local.md` in project root (if only the legacy config file listed in [legacy-names.md](./references/legacy-names.md) exists, read that instead and migrate it: write the new filename on save and delete the legacy file after confirming with the user).
 
-**Legacy names.** If the config lists any old name from the table in [legacy-names.md](./references/legacy-names.md) (in `review_agents`, `plan_review_agents` or `workflow_skills`), build the proposed rewrite: renamed names replaced by their new name (deduplicated), removed names deleted. Show it as a before/after of the affected keys. Never rewrite silently:
+**Legacy names.** If the config lists any old name from the table in [legacy-names.md](./references/legacy-names.md) (in `review_agents` or `workflow_skills`), build the proposed rewrite: renamed names replaced by their new name (deduplicated), removed names deleted. Show it as a before/after of the affected keys. Never rewrite silently:
 - **Interactive:** AskUserQuestion (header "Legacy names", options: Apply rewrite (Recommended) / Keep as is — old names still resolve at run time). Write the file only on Apply.
 - **Pipeline mode** (`--non-interactive` in the arguments): print the proposal, do not write, do not ask, and stop.
 
@@ -80,7 +80,7 @@ If **Customize per workflow**, for each of `brainstorm`, `plan`, `work`, `review
 
 ## Step 4: Build Agent List and Write File
 
-Compute `review_agents` and `plan_review_agents` from selections (algorithm in [references/stack-detection.md](./references/stack-detection.md)).
+Compute `review_agents` from selections (algorithm in [references/stack-detection.md](./references/stack-detection.md)).
 
 Write `py-micro-superpowers.local.md` using the template in references. Omit `workflow_skills` block if user chose Skip in 3e.
 
