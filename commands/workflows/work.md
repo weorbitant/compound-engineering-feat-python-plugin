@@ -32,9 +32,11 @@ Read `py-micro-superpowers.local.md` (if it doesn't exist but a legacy `compound
 
 Invoke the `microservice-focus` skill. It will:
 
-- Parse `--services` from `$ARGUMENTS` if present.
+- Receive `--services` and `--non-interactive` from `$ARGUMENTS` (forward both if present; either one puts the skill in pipeline mode, with no `AskUserQuestion`).
 - Otherwise discover services via `Glob("*/pyproject.toml")` and prompt the user via `AskUserQuestion` if multiple services exist.
 - Return the list of focused services + a `<focus_context>` block.
+
+**Pipeline mode** (`--services` or `--non-interactive` in `$ARGUMENTS`): no step of this command calls `AskUserQuestion`. Where a step below would ask, it takes the stated default or stops and reports.
 
 **If the plan's YAML frontmatter contains a `services:` section:**
 
@@ -45,7 +47,7 @@ Invoke the `microservice-focus` skill. It will:
    - Wave 2: services depending only on Wave 1
    - etc.
 4. Detect cycles: if found, report to user and treat services in the cycle as independent.
-5. Show the execution plan and get user confirmation (skip in pipeline mode):
+5. Show the execution plan and get user confirmation (pipeline mode: skip and use the default order):
 
 ```
 Execution plan:
@@ -55,13 +57,13 @@ Execution plan:
   Wave 2 (after wave 1):
     service-b — Payment processing (FastAPI, SQLAlchemy) — depends on service-a
 
-Default: sequential execution in topological order.
-Options: [Confirm] [Force parallel] [Force sequential] [Adjust order]
+Services run one at a time in this order, in one workspace.
+Options: [Confirm] [Adjust order]
 ```
 
-**If the user picks `[Force parallel]`:** within each wave, invoke `superpowers:dispatching-parallel-agents` to run that wave's services concurrently. Waves still run sequentially with respect to each other — only within a wave is parallelized.
+Each service's run uses its per-service plan, `{service}/docs/superpowers/plans/<root plan filename>`. The root plan is an overview with no `### Task` headings; never hand it to an executor.
 
-**In single-service mode** (no `services:` frontmatter in the plan AND no `--services` argument), skip the wavefront/cycle/execution-order logic above — there's nothing to order. Step 3 passes no execution order parameter to superpowers; it runs as a single-service invocation.
+**If the plan has no `services:` frontmatter** (single-service mode, or `--services` with a per-service plan as input), skip the wavefront/cycle logic above. Step 3 does one run on the input plan.
 
 ## Step 3: Delegate plan execution to superpowers
 
@@ -76,16 +78,18 @@ Pick the execution method, first match wins:
 | Subagent-driven | `superpowers:subagent-driven-development` | Fresh implementer and reviewer per task, then a whole-branch review. Most thorough; costs a fresh context per task and per review. |
 | Native | `superpowers:executing-plans` | This session implements every task, then one fresh reviewer checks the whole branch. Cheapest and fastest; no independent review until the end. |
 
-Both executors keep a per-plan workspace at `.superpowers/sdd/<plan-basename>/` (ledger, briefs, test log). Leave it alone; it is how an interrupted run resumes, and the executor deletes it after a clean final review. Per-service plans share a basename, and superpowers gives each one its own workspace. Pass:
+1. **Workspace.** Invoke `superpowers:using-git-worktrees` once, to create or confirm the worktree and feature branch (pipeline mode: the run itself is consent to a worktree; do not ask). Then, in each focused service (or the repo root in single-service mode), install by lockfile (`uv.lock` → `uv sync`; `poetry.lock` or `[tool.poetry]` → `poetry install`; otherwise `pip install -e .`) and run the baseline `pytest` with the matching runner. If a baseline fails, stop and ask whether to proceed or investigate; in pipeline mode, stop and report the failures.
 
-- The plan path from `<input_document>`.
-- The `<focus_context>` block.
-- The execution order from Step 2 (so the skill processes tasks in the right wave order in multi-service mode).
-- The test command to use per service (SDD puts it in each task brief; Native runs it through `task-done`). It must run the project's whole suite, not only the task's test file:
-  - Single-service: `poetry run pytest` (or whatever the project's CLAUDE.md specifies)
-  - Multi-service: `cd {service} && poetry run pytest` for each service
+2. **Runs.** Multi-service: run the waves in order, and the per-service plans within a wave one at a time (executors share one checkout; never run two at once). No `services:` frontmatter: one run on the input plan. Before each run, record `START=$(git rev-parse HEAD)`, then invoke the chosen executor with:
+   - that per-service plan path (or the input plan);
+   - the `<focus_context>` block;
+   - "You are already in workspace `<path>` on branch `<branch>`; don't create another";
+   - "Use `<START>` as MERGE_BASE for the final review";
+   - "Don't invoke finishing-a-development-branch". This wrapper owns finishing (Steps 4 and 5).
 
-The superpowers skill handles the task loop, per-task commits, the ledger, and the final whole-branch review. **Instruct the skill (either method) to NOT invoke `superpowers:finishing-a-development-branch` at the end** — this wrapper owns the finishing flow (Steps 4 and 5) because it adds Python-specific value (quality gate before commit, Post-Deploy Monitoring section in PR). Control returns to this wrapper after the task loop completes (or escalates).
+   The plan header carries `**Goal:**`, `**Architecture:**`, the service line and the test command, and the executor copies it into every task brief, so don't pass the test command separately. Each executor keeps a per-plan workspace at `.superpowers/sdd/<plan-basename>/` (ledger, briefs, test log); leave it alone, as it is how an interrupted run resumes.
+
+3. **Collect.** From each run's final message, copy "Deferred minors", "Rulings I made" and any parked findings verbatim, labelled by service (`[service-a] ...`). Step 5 hands them to finishing.
 
 ## Step 4: Python Quality Gate (MANDATORY — blocks Step 5)
 
@@ -95,8 +99,8 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
 
    ```
    LOOP:
-     a. Run full test suite. Single-service: `poetry run pytest`. Multi-service: run each focused
-        service's test command in sequence (or in parallel if the user opted in).
+     a. Run full test suite: the plan header's test command (single-service), or each focused
+        service's test command in sequence (multi-service).
         → If tests fail: read failures, fix the code, re-run from (a). Do NOT proceed.
      b. Run linting via the python-lint agent (ruff + mypy).
         → If linting fails: fix issues, re-run from (a) — lint fixes can break tests.
@@ -110,18 +114,17 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
 2. **Optional Reviewer Agents** — for risky or large changes, read `review_agents` from `py-micro-superpowers.local.md`. If present, spawn each in parallel via `Task`. Present findings; address critical ones before proceeding.
 
 3. **Final Validation Checklist** — all must be true:
-   - [ ] All plan tasks marked completed (checkboxes in plan file)
+   - [ ] Every executor final message reports all tasks complete and no open Critical/Important findings
    - [ ] Full test suite passes (not just the tests added)
    - [ ] Linting passes with zero warnings
    - [ ] Pre-commit hooks pass on all changed files
    - [ ] Code follows existing patterns
-   - [ ] No console errors or warnings
 
    If any check fails: fix and re-run the full cycle. Do not proceed to Step 5.
 
 4. **Operational Validation Plan** — REQUIRED before PR:
 
-   Add a `## Post-Deploy Monitoring & Validation` section to the PR description for every change. Include:
+   Write a `## Post-Deploy Monitoring & Validation` section for the PR description of every change (Step 5 passes it to finishing). Include:
    - Log queries/search terms
    - Metrics or dashboards to watch
    - Expected healthy signals
@@ -134,60 +137,42 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
 
 6. **`--no-ship` boundary** — If `--no-ship` was passed, stop here and report; do not run Step 5.
 
-## Step 5: Ship It
+## Step 5: Finish
 
-Prerequisite: Step 4 quality gate passed. If not, return to Step 4.
+Prerequisite: Step 4 quality gate passed. If not, return to Step 4. Never skip pre-commit hooks with `--no-verify`.
 
-1. **Create commit via the `commit` skill.** It analyzes, groups, and commits all changes with conventional + gitmoji format. Never skip pre-commit hooks with `--no-verify`.
+1. **Invoke `superpowers:finishing-a-development-branch`**, passing:
+   - the deferred items and rulings collected in Step 3, for its "Deferred items" PR section;
+   - the PR body content below (Summary, Testing, and the Post-Deploy Monitoring & Validation section from Step 4.4), to put in the PR description;
+   - in pipeline mode: "choose: push and create a PR; do not ask", plus the base branch the worktree was created from.
 
-2. **Capture screenshots for UI changes** — for any design changes, new views, or UI modifications:
-   - Start dev server (Django: `python manage.py runserver`; FastAPI: `uvicorn main:app --reload`).
-   - Use the `agent-browser` skill to capture before/after screenshots.
-   - Upload via the `agent-browser` skill's upload mechanism and include URLs in the PR description.
+   ```markdown
+   ## Summary
+   - What was built
+   - Why it was needed
+   - Key decisions made
 
-3. **Create Pull Request:**
+   ## Testing
+   - Tests added/modified
+   - Manual testing performed
 
-```bash
-git push -u origin <feature-branch-name>
+   ## Post-Deploy Monitoring & Validation
+   - **What to monitor/search**
+     - Logs:
+     - Metrics/Dashboards:
+   - **Validation checks (queries/commands)**
+     - `command or query here`
+   - **Expected healthy behavior**
+     - Expected signal(s)
+   - **Failure signal(s) / rollback trigger**
+     - Trigger + immediate action
+   - **Validation window & owner**
+     - Window:
+     - Owner:
+   - **If no operational impact**
+     - `No additional operational monitoring required: <reason>`
+   ```
 
-gh pr create --title "<type>: <Description>" --body "$(cat <<'EOF'
-## Summary
-- What was built
-- Why it was needed
-- Key decisions made
+2. **Update plan status** — set `status: completed` (from `active`) in the frontmatter of the input plan. Per-service plans were already marked at the Step 4 quality gate.
 
-## Testing
-- Tests added/modified
-- Manual testing performed
-
-## Post-Deploy Monitoring & Validation
-- **What to monitor/search**
-  - Logs:
-  - Metrics/Dashboards:
-- **Validation checks (queries/commands)**
-  - `command or query here`
-- **Expected healthy behavior**
-  - Expected signal(s)
-- **Failure signal(s) / rollback trigger**
-  - Trigger + immediate action
-- **Validation window & owner**
-  - Window:
-  - Owner:
-- **If no operational impact**
-  - `No additional operational monitoring required: <reason>`
-
-## Before / After Screenshots (UI changes only)
-| Before | After |
-|--------|-------|
-| ![before](URL) | ![after](URL) |
-
----
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
-EOF
-)"
-```
-
-4. **Update plan status** — set `status: completed` (from `active`) in the frontmatter of the input plan. Per-service plans were already marked at the Step 4 quality gate.
-
-5. **Notify user** — summarize what shipped, link to PR, note any follow-ups.
+3. **Notify user** — summarize what shipped, link to the PR (if one was created), list the deferred items, and note any follow-ups.
