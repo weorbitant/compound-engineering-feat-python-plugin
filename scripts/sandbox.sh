@@ -54,6 +54,6 @@ Sandbox ready: $target
 Start Claude Code there with this checkout of the plugin loaded:
   cd "$target" && claude --plugin-dir "$plugin_root"
 
-Requires the superpowers plugin (>= 7.1.0) installed at user scope.
+Requires the superpowers plugin (>= 7.1.0, from obra/superpowers-marketplace) installed at user scope.
 Walkthrough: $template/README.md
 MSG

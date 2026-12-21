@@ -35,16 +35,16 @@ run_case ok '{"version":2,"plugins":{"superpowers@claude-plugins-official":[{"ve
 expect_empty ok
 
 run_case outdated '{"version":2,"plugins":{"superpowers@claude-plugins-official":[{"version":"7.0.2"}]}}'
-expect_msg_has outdated 7.0.2 7.1.0
+expect_msg_has outdated 7.0.2 7.1.0 obra/superpowers-marketplace
 
 run_case missing '{"version":2,"plugins":{}}'
-expect_msg_has missing superpowers "/plugin install superpowers@claude-plugins-official"
+expect_msg_has missing superpowers "/plugin install superpowers@superpowers-marketplace"
 
 run_case nofile -
-expect_msg_has nofile superpowers "/plugin install superpowers@claude-plugins-official"
+expect_msg_has nofile superpowers "/plugin install superpowers@superpowers-marketplace"
 
 run_case decoy '{"version":2,"plugins":{}}' plugins/cache/x/y/1.0.0/docs/superpowers
-expect_msg_has decoy superpowers "/plugin install superpowers@claude-plugins-official"
+expect_msg_has decoy superpowers "/plugin install superpowers@superpowers-marketplace"
 
 run_case othermkt '{"version":2,"plugins":{"superpowers@other-mkt":[{"version":"7.2.0"}]}}'
 expect_empty othermkt

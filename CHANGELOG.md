@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/reproduce-bug` and `/triage` fixes; stale tool names and agent references replaced; `/report-bug` and `best-practices-researcher` config paths.
 
 ### Upgrade notes
+- Requires superpowers 7.1.0, which is published in `obra/superpowers-marketplace` (the official marketplace may still serve 7.0.x). Uninstall `superpowers@claude-plugins-official`, then `/plugin marketplace add obra/superpowers-marketplace` and `/plugin install superpowers@superpowers-marketplace`.
 - `python-lint` and `agent-native-reviewer` in `review_agents` are now skipped; run `/setup` to refresh the roster.
 - Known limitation: `deployment-verification-agent` emits contract findings only in this release (no Go/No-Go checklist; restored in 5.0.0).
 

@@ -34,11 +34,14 @@ fi
 
 problem=""
 if [ -z "$sp_version" ]; then
-  problem="[REQUIRED] superpowers is not installed. Install:
-  /plugin marketplace add anthropics/claude-plugins-official
-  /plugin install superpowers@claude-plugins-official"
+  problem="[REQUIRED] superpowers is not installed. Install (7.1.0 is published in obra/superpowers-marketplace):
+  /plugin marketplace add obra/superpowers-marketplace
+  /plugin install superpowers@superpowers-marketplace"
 elif [ "$(printf '%s\n%s\n' "$MIN_SUPERPOWERS" "$sp_version" | sort -V | head -n1)" != "$MIN_SUPERPOWERS" ]; then
-  problem="[REQUIRED] superpowers $sp_version is older than $MIN_SUPERPOWERS. Update with: /plugin update superpowers"
+  problem="[REQUIRED] superpowers $sp_version is older than $MIN_SUPERPOWERS. The official marketplace may still serve 7.0.x; switch to obra/superpowers-marketplace:
+  /plugin uninstall superpowers@claude-plugins-official
+  /plugin marketplace add obra/superpowers-marketplace
+  /plugin install superpowers@superpowers-marketplace"
 fi
 
 [ -z "$problem" ] && exit 0

@@ -17,7 +17,7 @@ Don't work in this folder directly. The workflow commands create branches and co
 cd <printed path> && claude --plugin-dir <plugin repo root>
 ```
 
-Requirements: Poetry 2.x, Python 3.12+, `pre-commit`, and the `superpowers` plugin (v7.1.0 or later) installed in Claude Code.
+Requirements: Poetry 2.x, Python 3.12+, `pre-commit`, and the `superpowers` plugin (v7.1.0 or later, from `obra/superpowers-marketplace`) installed in Claude Code.
 
 ## Walkthrough
 

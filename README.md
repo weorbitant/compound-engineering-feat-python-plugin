@@ -40,12 +40,14 @@ For monorepos, every command detects your services (`*/pyproject.toml`), scopes 
 
 ## Installation
 
-Requires the `superpowers` plugin **v7.1.0 or later** (process primitives). The session-start check warns if it is missing or older:
+Requires the `superpowers` plugin **v7.1.0 or later** (process primitives). The session-start check warns if it is missing or older. The official marketplace may still serve 7.0.x, so install it from the author's marketplace:
 
 ```
-/plugin marketplace add anthropics/claude-plugins-official
-/plugin install superpowers@claude-plugins-official
+/plugin marketplace add obra/superpowers-marketplace
+/plugin install superpowers@superpowers-marketplace
 ```
+
+Already on `superpowers@claude-plugins-official` 7.0.x? Run `/plugin uninstall superpowers@claude-plugins-official` first, so the skills are not loaded twice.
 
 Then add this repo as a marketplace and install:
 
