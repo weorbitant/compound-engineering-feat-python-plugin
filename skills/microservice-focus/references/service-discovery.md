@@ -38,9 +38,20 @@ For each discovered service:
 To detect that service-b depends on service-a:
 
 1. Build a list of all package names from the focused services (read from each `pyproject.toml`'s `name` field).
-2. For each focused service, scan its `dependencies` list for entries that match another focused service's package name. In a uv workspace, also read the service's `[tool.uv.sources]` table: each entry `<pkg> = { workspace = true }` means `<pkg>` comes from the workspace member with that package name, not from an index; record a dependency on that member.
+2. For each focused service, scan its `dependencies` list for entries that match another focused service's package name. In a uv workspace, also read `[tool.uv.sources]`, both the root `pyproject.toml`'s (it applies to every member) and the service's own (a member entry overrides the root entry for the same package): each entry `<pkg> = { workspace = true }` means `<pkg>` comes from the workspace member with that package name, not from an index; record a dependency on that member.
 3. Record the dependency: "service-b depends on service-a".
 4. Optionally infer the reason by reading the depending service's import statements or recent commits — leave blank if unknown.
+
+## Runner detection
+
+Commands run a service's tools as `bash -c 'cd {path} && <runner> <tool>'`. To pick `<runner>`, walk up from `{path}` to the repo root (inclusive), checking each directory in turn; the first match wins:
+
+1. `uv.lock` exists → `uv run` (install: `uv sync`).
+2. `poetry.lock` exists, or the directory's `pyproject.toml` has `[tool.poetry]` → `poetry run` (install: `poetry install`).
+
+No match up to the repo root → no runner, bare `<tool>` (install: `pip install -e .`).
+
+Walking up matters for uv workspaces: the whole workspace shares a single lockfile at the workspace root, so a member directory has no `uv.lock` of its own.
 
 ## Detecting `lib-*` shared libraries
 

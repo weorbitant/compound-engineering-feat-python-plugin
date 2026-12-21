@@ -12,7 +12,7 @@ This command is a thin wrapper that loads Python-specific context, runs the micr
 
 <input> #$ARGUMENTS </input>
 
-If the input is empty, ask the user: "What would you like to plan? Provide a spec path (typically under `docs/superpowers/specs/`) or a feature description." Do not proceed without one.
+If the input is empty: in pipeline mode (`--non-interactive` in `$ARGUMENTS`), stop with the error `No spec path or feature description; pass one as the argument.` Otherwise ask the user: "What would you like to plan? Provide a spec path (typically under `docs/superpowers/specs/`) or a feature description." Do not proceed without one.
 
 ## Prerequisites
 
@@ -76,7 +76,7 @@ If Step 2 returned a non-empty service list, **after the superpowers skill retur
    - **`**Spec:**` pointer** — rewrite it to that service's spec copy (`{service}/docs/superpowers/specs/...`) when one exists; otherwise keep the original path.
    - **`**Goal:**` and `**Architecture:**`** — copy from the root plan.
    - **`## Global Constraints`** — copy verbatim, then add two lines for this service:
-     - `- Test command (whole suite, run from repo root): bash -c 'cd {path} && <runner> pytest'`, where `{path}` is the service's directory from the `<focus_context>` block (e.g. `services/billing`) and `<runner>` is `uv run` if `{path}/uv.lock` exists, `poetry run` if `{path}/poetry.lock` exists or `{path}/pyproject.toml` has `[tool.poetry]`, and nothing otherwise (bare `pytest`).
+     - `- Test command (whole suite, run from repo root): bash -c 'cd {path} && <runner> pytest'`, where `{path}` is the service's directory from the `<focus_context>` block (e.g. `services/billing`) and `<runner>` (`uv run`, `poetry run`, or nothing for bare `pytest`) comes from the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection"): the nearest lockfile walking up from `{path}` decides, so uv workspace members use the workspace root's `uv.lock`.
      - `- Service: {service} ({path}); stack: {stack}; depends on: {deps or none}`, taken from the `<focus_context>` block.
 
      superpowers copies everything above the first `### Task` heading into each task brief, so every implementer and reviewer gets these lines. The test command is one argv (executors run it without a shell), hence `bash -c`.
@@ -85,7 +85,7 @@ If Step 2 returned a non-empty service list, **after the superpowers skill retur
 
 4. **Root overview** — keep the root-level plan at `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`. **Rewrite** its body to contain only: the dependency graph, execution order, links to the per-service plans (from sub-step 3), cross-cutting concerns, and cross-service Review Focus items. The detailed per-service tasks now live in the per-service files — they should NOT be duplicated in the root.
 
-In single-service mode (Step 2 returned empty service list), this entire step is skipped — the root plan is the final artifact.
+In single-service mode (Step 2 returned empty service list), this entire step is skipped — the root plan is the final artifact. It still gets `status: active`: if the plan has no YAML frontmatter, add one at the top containing `status: active`; if it has frontmatter without `status:`, add the key. `/workflows:work` picks plans by this status and sets it to `completed` when it ships.
 
 ## Step 5: Commit the plan
 

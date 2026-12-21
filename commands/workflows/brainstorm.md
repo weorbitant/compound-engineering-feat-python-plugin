@@ -12,7 +12,7 @@ This command is a thin wrapper that loads Python-specific context, runs the micr
 
 <feature_description> #$ARGUMENTS </feature_description>
 
-If the feature description above is empty, ask the user: "What would you like to explore? Please describe the feature, problem, or improvement you're thinking about." Do not proceed without one.
+If the feature description above is empty: in pipeline mode (`--non-interactive` in `$ARGUMENTS`), stop with the error `No feature description; pass one as the argument.` Otherwise ask the user: "What would you like to explore? Please describe the feature, problem, or improvement you're thinking about." Do not proceed without one.
 
 ## Prerequisites
 
@@ -66,14 +66,14 @@ The superpowers skill drives the rest of the conversation: it draws out intent, 
 
 ### Light gate
 
-The three build outcomes write code without `/workflows:work`'s quality gate, so check it here. Gate every service with changed files, focused or not: map each `git status --porcelain` path to its nearest ancestor directory below the repo root that holds a `pyproject.toml` (paths with none map to the repo root; the repo root in single-service mode). That directory, relative to the repo root, is `{path}`; for a focused service it equals the service's path in `<focus_context>`. Run each command inside it as `bash -c 'cd {path} && <runner> <cmd>'`, where `<runner>` is `uv run` if `{path}/uv.lock` exists, `poetry run` if `{path}/poetry.lock` exists or `{path}/pyproject.toml` has `[tool.poetry]`, and nothing otherwise. `<cmd>` is, in order:
+The three build outcomes write code without `/workflows:work`'s quality gate, so check it here. Gate every service with changed files, focused or not: map each `git status --porcelain` path to its nearest ancestor directory below the repo root that holds a `pyproject.toml` (paths with none map to the repo root; the repo root in single-service mode). That directory, relative to the repo root, is `{path}`; for a focused service it equals the service's path in `<focus_context>`. Run each command inside it as `bash -c 'cd {path} && <runner> <cmd>'`, where `<runner>` (`uv run`, `poetry run` or nothing) comes from the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection"): the nearest lockfile walking up from `{path}` decides, so uv workspace members use the workspace root's `uv.lock`. `<cmd>` is, in order:
 
 1. `ruff check`
 2. `ruff format --check`
 3. `mypy .`, or the type checker the project configures
 4. `pytest -q`
 
-Before running a tool (`ruff`, `mypy` or the configured type checker, `pytest`) in a service, check it is installed there. Skip it if `{path}/pyproject.toml` declares it in none of its dependency tables (`[project]` `dependencies` or `optional-dependencies`, `[dependency-groups]`, `[tool.poetry.dependencies]`, `[tool.poetry.group.<name>.dependencies]`), or if `bash -c 'cd {path} && <runner> <tool> --version'` fails. A skipped tool is not a failure: print one note line, e.g. `[service-a] mypy skipped: not installed`, and go on.
+Before running a tool (`ruff`, `mypy` or the configured type checker, `pytest`) in a service, probe it: `bash -c 'cd {path} && <runner> <tool> --version'`. Skip the tool only if that probe fails. A skipped tool is not a failure: print one note line, e.g. `[service-a] mypy skipped: not installed`, and go on.
 
 Report pass/fail per service with the failing output. Don't auto-fix, and don't ask (pipeline mode included); the user decides what to do next.
 
@@ -95,15 +95,16 @@ Run this step whenever brainstorming wrote a file under `docs/superpowers/specs/
    - **lib-common**: Shared DTOs used by both services
    ```
 
-4. Commit the split by path, so nothing else already staged goes in with it. Use `git rm` only if the root spec was committed; an untracked spec gets a plain `rm` and stays out of the commit pathspec:
+4. Commit the split by path, so nothing else already staged goes in with it. Use `git rm` only if the root spec is in `HEAD`; otherwise drop it from the index if it was staged, delete the file, and leave it out of the commit pathspec:
 
    ```bash
-   if git ls-files --error-unmatch -- <root spec> >/dev/null 2>&1; then
+   if git cat-file -e HEAD:<root spec> 2>/dev/null; then
      git rm -q -- <root spec>
      git add -- <per-service copies>
      git commit -m "docs: split spec per service" -- <root spec> <per-service copies>
    else
-     rm -- <root spec>
+     git rm -q --cached --ignore-unmatch -- <root spec>
+     rm -f -- <root spec>
      git add -- <per-service copies>
      git commit -m "docs: split spec per service" -- <per-service copies>
    fi

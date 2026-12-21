@@ -12,9 +12,9 @@ This command is a wrapper around the two superpowers executors, `superpowers:sub
 
 <input_document> #$ARGUMENTS </input_document>
 
-If empty, ask the user for a plan path (typically under `docs/superpowers/plans/` or `{service}/docs/superpowers/plans/`). Do not proceed without one.
+If empty, outside pipeline mode, ask the user for a plan path (typically under `docs/superpowers/plans/` or `{service}/docs/superpowers/plans/`). Do not proceed without one.
 
-**Pipeline mode** (`--non-interactive` in `$ARGUMENTS`) never asks. With no plan path, it picks the newest plan in `docs/superpowers/plans/*.md` whose frontmatter has `status: active` (newest by the `YYYY-MM-DD-` filename prefix; on a tie, the latest commit date from `git log -1 --format=%ct -- <path>`) and prints `Using plan: <path>`. If there is none, it stops with the error `No active plan under docs/superpowers/plans/; pass a plan path.`
+**Pipeline mode** (`--non-interactive` in `$ARGUMENTS`) never asks. With no plan path, it picks the newest plan in `docs/superpowers/plans/*.md` whose frontmatter has `status: active` (newest by the `YYYY-MM-DD-` filename prefix; on a tie, the latest commit time from `git log -1 --format=%ct -- <path>`, then the file mtime for an uncommitted plan, then the path that sorts last) and prints `Using plan: <path>`. If there is none, it stops with the error `No active plan under docs/superpowers/plans/; pass a plan path as the argument.`
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ Read `py-micro-superpowers.local.md` (or the legacy config file listed in `${CLA
 
 ## Step 2: Microservice Focus + Execution Order
 
-**Ship-only check (first):** if the input plan is a root plan (its frontmatter has `services:`) and every listed `{service}/docs/superpowers/plans/<same filename>` has `status: completed`, there is nothing left to execute. Skip the rest of Step 2 and Step 3 (ship-only run) and go to Step 4. On this path the focused services are the root plan's `services:` keys: build the `<focus_context>` block from them and their `depends_on`, and use it for Step 4. No worktree is created this run, so in pipeline mode the base branch for Step 5 is the repo's default branch: `git symbolic-ref --short refs/remotes/origin/HEAD` with the leading `origin/` removed. If that fails (no `origin/HEAD`), stop and report instead of guessing.
+**Ship-only check (first):** if the input plan is a root plan (its frontmatter has `services:`) and every listed `{service}/docs/superpowers/plans/<same filename>` has `status: completed`, there is nothing left to execute. Skip the rest of Step 2 and Step 3 (ship-only run) and go to Step 4. On this path the focused services are the root plan's `services:` keys: build the `<focus_context>` block from them and their `depends_on`, and use it for Step 4. No worktree is created this run, so in pipeline mode the base branch for Step 5 is the repo's default branch: `git symbolic-ref --short refs/remotes/origin/HEAD` with the leading `origin/` removed. If `refs/remotes/origin/HEAD` is missing, run `git remote set-head origin --auto` and retry; if that fails, take the branch from the `ref: refs/heads/<branch>\tHEAD` line of `git ls-remote --symref origin HEAD`. Stop and report only if both fail.
 
 Invoke the `microservice-focus` skill. It will:
 
@@ -80,7 +80,7 @@ Pick the execution method, first match wins:
 | Subagent-driven | `superpowers:subagent-driven-development` | Fresh implementer and reviewer per task, then a whole-branch review. Most thorough; costs a fresh context per task and per review. |
 | Native | `superpowers:executing-plans` | This session implements every task, then one fresh reviewer checks the whole branch. Cheapest and fastest; no independent review until the end. |
 
-1. **Workspace.** Invoke `superpowers:using-git-worktrees` once, to create or confirm the worktree and feature branch (pipeline mode: the run itself is consent to a worktree; do not ask). Tell it to skip its project setup and baseline tests: this wrapper runs them per service, and a root-level `pytest` mixes service environments. Then, in each focused service (or the repo root in single-service mode), install by lockfile (`uv.lock` → `uv sync`; `poetry.lock` or `[tool.poetry]` → `poetry install`; otherwise `pip install -e .`) and run the baseline `pytest` with the matching runner. If a baseline fails, stop and ask whether to proceed or investigate; in pipeline mode, stop and report the failures.
+1. **Workspace.** Invoke `superpowers:using-git-worktrees` once, to create or confirm the worktree and feature branch (pipeline mode: the run itself is consent to a worktree; do not ask). Tell it to skip its project setup and baseline tests: this wrapper runs them per service, and a root-level `pytest` mixes service environments. Then, in each focused service (or the repo root in single-service mode), install by the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection") (`uv` → `uv sync`; `poetry` → `poetry install`; none → `pip install -e .`) and run the baseline `pytest` with the matching runner. If a baseline fails, stop and ask whether to proceed or investigate; in pipeline mode, stop and report the failures.
 
    **Plan check.** The worktree is created from `HEAD`, so only committed plans are in it. Confirm the input plan (and, multi-service, every per-service plan from Step 2) exists at the same path inside the worktree. If any is missing, stop and report the missing paths, telling the user to commit the plan (`/workflows:plan` commits it) and re-run.
 
@@ -105,9 +105,10 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
      a. Run full test suite: each focused service's test command from its plan header, in
         sequence (multi-service), or the input plan header's test command (single-service).
         If the plan header has no test-command line (single-service plans usually don't),
-        run `<runner> pytest` at the repo root, where `<runner>` is `uv run` if `uv.lock`
-        exists, `poetry run` if `poetry.lock` exists or `pyproject.toml` has `[tool.poetry]`,
-        and nothing otherwise.
+        run `<runner> pytest` at the repo root, with `<runner>` from the runner detection
+        rule in microservice-focus's service-discovery.md (at the repo root: `uv run` if
+        `uv.lock` exists, `poetry run` if `poetry.lock` exists or `pyproject.toml` has
+        `[tool.poetry]`, nothing otherwise).
         → If tests fail: read failures, fix the code, re-run from (a). Do NOT proceed.
      b. Run linting via the `py-micro-superpowers:workflow:python-lint` agent (ruff + mypy).
         → If linting fails: fix issues, re-run from (a) — lint fixes can break tests.
@@ -183,6 +184,6 @@ Prerequisite: Step 4 quality gate passed. If not, return to Step 4. Never skip p
      - `No additional operational monitoring required: <reason>`
    ```
 
-2. **Mark the input plan done** — only after finishing reports success (merged locally, or pushed with a PR created). In the checkout finishing leaves you in, set `status: completed` (from `active`) in the input plan's frontmatter and commit it by path (`git commit -m "docs: mark plan <name> completed" -- <input plan>`; hooks stay on). If a PR was created, `git push` so the PR carries the commit. If finishing kept the branch, discarded it, or failed, leave the input plan `active`. `--no-ship` runs never reach this step, so they never mark it.
+2. **Mark the input plan done** — only after finishing reports success (merged locally, or pushed with a PR created). In the checkout finishing leaves you in, set `status: completed` (from `active`) in the input plan's YAML frontmatter (`/workflows:plan` writes `status: active` in both modes; if an older plan has no `status:`, add it) and commit it by path (`git commit -m "docs: mark plan <name> completed" -- <input plan>`; hooks stay on). If a PR was created, `git push` so the PR carries the commit. If finishing kept the branch, discarded it, or failed, leave the input plan `active`. `--no-ship` runs never reach this step, so they never mark it.
 
 3. **Notify user** — summarize what shipped, link to the PR (if one was created), list the deferred items, and note any follow-ups.
