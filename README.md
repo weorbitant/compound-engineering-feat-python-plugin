@@ -374,7 +374,7 @@ Contributions are welcome under the MIT license.
 
 1. Read [CLAUDE.md](CLAUDE.md): versioning, naming, the checklists for adding agents, skills and commands, and what `scripts/validate.sh` checks.
 2. Fork the repo and create a feature branch.
-3. Run `./scripts/validate.sh` and, on your change, `/workflows:review`.
+3. Run `./scripts/validate.sh` (frontmatter, links, references, versions, leftover names, and that `plugin.json`'s description states the agent, command and skill counts on disk) and, on your change, `/workflows:review`.
 4. Open a PR against `main` with a short rationale.
 
 CI (`.github/workflows/validate.yml`) runs on pull requests and on pushes to `main`: `validate.sh` plus shellcheck, `claude plugin validate` plus the services-pane tests, and the example monorepo's pytest, ruff and mypy.
