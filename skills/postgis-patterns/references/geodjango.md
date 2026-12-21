@@ -18,9 +18,9 @@ sudo apt-get install gdal-bin libgdal-dev libgeos-dev libproj-dev
 # macOS
 brew install gdal geos proj
 
-# Verify installation
-python -c "from django.contrib.gis import gdal; print(gdal.GDAL_VERSION)"
-python -c "from django.contrib.gis import geos; print(geos.geos_version())"
+# Verify installation; <runner>: uv run (uv.lock) | poetry run (poetry.lock or [tool.poetry]) | none
+<runner> python -c "from django.contrib.gis import gdal; print(gdal.GDAL_VERSION)"
+<runner> python -c "from django.contrib.gis import geos; print(geos.geos_version())"
 ```
 
 ### Django Settings
@@ -330,7 +330,9 @@ geojson = serialize(
 ### DRF with django-rest-framework-gis
 
 ```bash
-pip install djangorestframework-gis
+uv add djangorestframework-gis      # uv.lock
+poetry add djangorestframework-gis  # poetry.lock or [tool.poetry]
+pip install djangorestframework-gis # neither
 ```
 
 ```python
@@ -514,7 +516,9 @@ def parse_location(data: dict) -> Point | None:
 ### Setup
 
 ```bash
-pip install geoalchemy2
+uv add geoalchemy2      # uv.lock
+poetry add geoalchemy2  # poetry.lock or [tool.poetry]
+pip install geoalchemy2 # neither
 ```
 
 ```python

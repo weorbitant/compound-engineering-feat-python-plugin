@@ -1,11 +1,14 @@
 # Alembic Migration Management
 
+Commands use `<runner>`: `uv run` if `uv.lock` exists, `poetry run` if `poetry.lock` exists
+or `pyproject.toml` has `[tool.poetry]`, and nothing otherwise.
+
 ## Setup with Async SQLAlchemy
 
 ### Initialize Alembic
 
 ```bash
-alembic init -t async alembic
+<runner> alembic init -t async alembic
 ```
 
 This creates the `alembic/` directory with an async-ready `env.py` template.
@@ -120,7 +123,7 @@ target_metadata = Base.metadata
 ### Autogenerate
 
 ```bash
-alembic revision --autogenerate -m "add users table"
+<runner> alembic revision --autogenerate -m "add users table"
 ```
 
 Autogenerate detects:
@@ -140,7 +143,7 @@ Autogenerate does NOT detect:
 ### Empty Migration (Manual)
 
 ```bash
-alembic revision -m "backfill user display names"
+<runner> alembic revision -m "backfill user display names"
 ```
 
 Creates a migration with empty `upgrade()` and `downgrade()` functions for manual
@@ -364,7 +367,7 @@ def upgrade() -> None:
 ### View Current Heads
 
 ```bash
-alembic heads
+<runner> alembic heads
 ```
 
 ### Create a Merge Migration
@@ -372,7 +375,7 @@ alembic heads
 When two developers create migrations from the same parent:
 
 ```bash
-alembic merge -m "merge feature_a and feature_b" abc123 def456
+<runner> alembic merge -m "merge feature_a and feature_b" abc123 def456
 ```
 
 This creates a migration with multiple `down_revision` values:
@@ -383,10 +386,10 @@ down_revision = ("abc123", "def456")
 
 ### Resolve Conflicts
 
-1. Run `alembic heads` to see divergent heads
-2. Run `alembic merge` to create a merge point
+1. Run `<runner> alembic heads` to see divergent heads
+2. Run `<runner> alembic merge` to create a merge point
 3. Review the merge migration for conflicts (e.g., both adding the same column)
-4. Test the full migration chain: `alembic upgrade head`
+4. Test the full migration chain: `<runner> alembic upgrade head`
 
 ## Testing Migrations
 
@@ -442,13 +445,13 @@ def test_no_pending_migrations() -> None:
 
 ```bash
 # Verify migration chain has no issues
-alembic check
+<runner> alembic check
 
 # Show current revision
-alembic current
+<runner> alembic current
 
 # Show pending migrations
-alembic history --indicate-current
+<runner> alembic history --indicate-current
 ```
 
 ### Deployment Script
@@ -458,13 +461,13 @@ alembic history --indicate-current
 set -e
 
 echo "Running database migrations..."
-alembic upgrade head
+<runner> alembic upgrade head
 
 echo "Verifying migration state..."
-alembic current
+<runner> alembic current
 
 echo "Starting application..."
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+<runner> uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 ### GitHub Actions Example
@@ -474,11 +477,11 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
   env:
     DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost/test_db
   run: |
-    alembic upgrade head
+    <runner> alembic upgrade head
 
 - name: Check for pending migrations
   run: |
-    alembic check
+    <runner> alembic check
 ```
 
 ## Zero-Downtime Migration Strategies
@@ -507,6 +510,10 @@ def upgrade() -> None:
 ```
 
 **Migration 3: Make non-null**
+
+On a large table this `SET NOT NULL` scans the table under `ACCESS EXCLUSIVE`; use the
+CHECK `NOT VALID` → `VALIDATE` → `SET NOT NULL` sequence in the `postgresql-patterns`
+skill's `migration-examples.md` instead.
 
 ```python
 def upgrade() -> None:

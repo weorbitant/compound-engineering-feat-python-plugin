@@ -37,17 +37,13 @@ Before running any checks, understand the project layout:
 
 - Check for `pyproject.toml` to find ruff and mypy configuration
 - Determine if the project uses `src/` layout or flat layout
-- Detect the package manager to pick the command runner: `poetry.lock` → `poetry run <cmd>`; `uv.lock` → `uv run <cmd>`; otherwise run `<cmd>` directly. Apply the chosen runner to every command below.
+- Pick `<runner>` by lockfile: `uv.lock` → `uv run`; `poetry.lock` or `[tool.poetry]` in `pyproject.toml` → `poetry run`; otherwise nothing (run `<cmd>` directly). Every command below uses it.
 - Check for existing ruff and mypy configuration sections in `pyproject.toml`, `ruff.toml`, `mypy.ini`, or `setup.cfg`
 
 ### 2. Run Ruff Lint Check
 
 ```bash
-# With poetry
-poetry run ruff check .
-
-# Without poetry
-ruff check .
+<runner> ruff check .
 ```
 
 Parse the output. Each line follows the format:
@@ -58,11 +54,7 @@ path/to/file.py:line:col: RULE_CODE message
 ### 3. Run Ruff Format Check
 
 ```bash
-# With poetry
-poetry run ruff format --check .
-
-# Without poetry
-ruff format --check .
+<runner> ruff format --check .
 ```
 
 This reports files that would be reformatted. No output means all files are formatted correctly.
@@ -70,11 +62,7 @@ This reports files that would be reformatted. No output means all files are form
 ### 4. Run Mypy Type Check
 
 ```bash
-# With poetry
-poetry run mypy .
-
-# Without poetry
-mypy .
+<runner> mypy .
 ```
 
 Parse the output. Each line follows the format:
@@ -116,10 +104,10 @@ If there are auto-fixable issues, offer to run:
 
 ```bash
 # Fix lint issues
-poetry run ruff check --fix .
+<runner> ruff check --fix .
 
 # Fix formatting
-poetry run ruff format .
+<runner> ruff format .
 ```
 
 After auto-fixing, re-run checks to confirm remaining issues.

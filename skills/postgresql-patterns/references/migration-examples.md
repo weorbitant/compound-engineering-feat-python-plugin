@@ -4,6 +4,9 @@ Worked examples for reviewing Django migrations and Alembic revisions against Po
 reversibility, lock impact, zero-downtime changes, backfills, drift, and the deploy runbook
 behind a Go/No-Go call. The `migration-reviewer` agent's checklist points here.
 
+Commands use `<runner>`: `uv run` if `uv.lock` exists, `poetry run` if `poetry.lock` exists
+or `pyproject.toml` has `[tool.poetry]`, and nothing otherwise.
+
 ---
 
 ## Reversibility
@@ -23,8 +26,8 @@ operations = [
 Alembic: `downgrade()` must undo `upgrade()`. A `downgrade()` that only does `pass` needs a
 comment saying why the revision is irreversible.
 
-Rollback commands: `python manage.py migrate <app> <previous_migration>` (Django),
-`alembic downgrade -1` (Alembic).
+Rollback commands: `<runner> python manage.py migrate <app> <previous_migration>` (Django),
+`<runner> alembic downgrade -1` (Alembic).
 
 ---
 
@@ -89,6 +92,11 @@ ValidateConstraint(model_name="order", name="order_total_gte_0")
 
 `CheckConstraint` takes `condition=` from Django 5.1; the older `check=` keyword was removed in 6.0.
 
+`AddConstraintNotValid` covers CHECK constraints only. For a Django foreign key, run the
+`ADD CONSTRAINT ... NOT VALID` / `VALIDATE CONSTRAINT` SQL with `RunSQL` inside
+`SeparateDatabaseAndState` (state: the `AddField`), or add the field with
+`db_constraint=False` first and add the constraint with `RunSQL` later.
+
 ```python
 # Alembic: raw SQL, one revision each
 op.execute("ALTER TABLE orders ADD CONSTRAINT orders_customer_fk "
@@ -99,24 +107,36 @@ op.execute("ALTER TABLE orders VALIDATE CONSTRAINT orders_customer_fk")
 
 ### SET NOT NULL on a large table
 
-`SET NOT NULL` scans the table under `ACCESS EXCLUSIVE`, unless a valid CHECK constraint
-already proves no NULLs exist:
+`SET NOT NULL` scans the whole table under `ACCESS EXCLUSIVE`, unless a valid CHECK
+constraint already proves no NULLs exist (then PostgreSQL skips the scan). Four steps:
 
 ```sql
+-- migration A: instant, no scan
 ALTER TABLE orders ADD CONSTRAINT orders_region_not_null CHECK (region IS NOT NULL) NOT VALID;
-ALTER TABLE orders VALIDATE CONSTRAINT orders_region_not_null;      -- separate migration
-ALTER TABLE orders ALTER COLUMN region SET NOT NULL;                -- skips the scan
-ALTER TABLE orders DROP CONSTRAINT orders_region_not_null;
+-- migration B: scans under SHARE UPDATE EXCLUSIVE; reads and writes continue
+ALTER TABLE orders VALIDATE CONSTRAINT orders_region_not_null;
+-- migration C: the valid CHECK proves no NULLs, so no scan
+ALTER TABLE orders ALTER COLUMN region SET NOT NULL;
+ALTER TABLE orders DROP CONSTRAINT orders_region_not_null;  -- now redundant
 ```
+
+Keep the CHECK until `SET NOT NULL` has run: dropping it in the same `ALTER TABLE` brings
+the scan back.
 
 ### Fail fast instead of queueing
 
 A DDL statement waiting for its lock blocks every query queued behind it. Set a lock
-timeout in the migration so it fails and can be retried:
+timeout before the DDL so it fails fast and can be retried:
 
 ```sql
-SET LOCAL lock_timeout = '5s';  -- inside the migration's transaction
+SET LOCAL lock_timeout = '5s';  -- first statement of a transactional migration
+SET lock_timeout = '5s';        -- session level, for non-atomic / autocommit migrations
 ```
+
+Django: put `migrations.RunSQL("SET LOCAL lock_timeout = '5s'", migrations.RunSQL.noop)`
+first in `operations` (PostgreSQL migrations are atomic by default). Alembic: call
+`op.execute("SET LOCAL lock_timeout = '5s'")` at the top of `upgrade()`; inside
+`autocommit_block()` use the session-level `SET`.
 
 ### Column defaults
 
@@ -231,10 +251,10 @@ SELECT DISTINCT legacy_column FROM orders WHERE new_column = '<expected_value>';
 git diff main --name-only -- '*/migrations/*.py'
 git diff main --name-only -- 'alembic/versions/*.py'
 
-# Chain checks
-python manage.py showmigrations --plan
-alembic heads      # expect one head
-alembic history
+# Chain checks; <runner>: uv run (uv.lock) | poetry run (poetry.lock or [tool.poetry]) | none
+<runner> python manage.py showmigrations --plan
+<runner> alembic heads      # expect one head
+<runner> alembic history
 ```
 
 A Django merge migration that pulls in another branch's parent is drift:
@@ -248,8 +268,8 @@ dependencies = [
 
 Fix: `git rm` the unrelated file (it is new on the branch, so checking it out from main does
 not remove it), then regenerate the PR's own migration with
-`python manage.py makemigrations <app> --name <name>` or
-`alembic revision --autogenerate -m "<message>"`.
+`<runner> python manage.py makemigrations <app> --name <name>` or
+`<runner> alembic revision --autogenerate -m "<message>"`.
 
 ---
 
@@ -257,8 +277,8 @@ not remove it), then regenerate the PR's own migration with
 
 | Step | Command | Runtime | Batching | Rollback |
 |------|---------|---------|----------|----------|
-| 1. Add column | `python manage.py migrate` | < 1 min | n/a | Drop column |
-| 2. Backfill | `python manage.py backfill_region` | ~10 min | 1000 rows | Re-run is safe; restore from snapshot if wrong |
+| 1. Add column | `<runner> python manage.py migrate` | < 1 min | n/a | Drop column |
+| 2. Backfill | `<runner> python manage.py backfill_region` | ~10 min | 1000 rows | Re-run is safe; restore from snapshot if wrong |
 | 3. Enable feature | Set flag | instant | n/a | Disable flag |
 
 - **Invariants:** state what must stay true (row counts per status unchanged, no row NULL in

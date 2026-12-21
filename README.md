@@ -139,7 +139,7 @@ Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by 
 |-------|-------|-------|
 | `best-practices-researcher` | sonnet | Official docs, version constraints, community best practices |
 | `git-history-analyzer` | sonnet | Git history and code evolution |
-| `repo-research-analyst` | sonnet | Repository structure and conventions |
+| `repo-research-analyst` | sonnet | Repository structure, service map, compose and CI, conventions |
 
 ### Workflow
 

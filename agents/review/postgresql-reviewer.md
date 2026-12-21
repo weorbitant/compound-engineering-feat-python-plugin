@@ -47,9 +47,10 @@ When reviewing database-related code, systematically evaluate each of these area
   - :white_check_mark: PASS: Composite index on `(status, created_at)` matching the query pattern
 - Partial indexes for common filtered subsets:
   - :white_check_mark: PASS: `CREATE INDEX idx_orders_active ON orders(created_at) WHERE status = 'active'`
-- Verify index column order matches query selectivity (most selective column first)
+- Verify composite index column order: equality columns first, then one range column, then sort columns. Columns after the first range column do not narrow the scan ("most selective first" is wrong when that column takes a range). PG 18 skip scan helps only when an omitted leading column has few distinct values; do not rely on it
 - Flag unique constraints without corresponding unique indexes
 - Check for indexes on foreign key columns (PostgreSQL does not auto-create these)
+- Random UUID (v4) primary keys on high-insert tables fragment the B-tree: suggest UUIDv7 (`uuidv7()` on PG 18+, `uuid.uuid7()` on Python 3.14+); see `schema-indexing.md`
 
 ### 2. N+1 Queries in ORM
 
@@ -111,6 +112,7 @@ Migrations: owned by migration-reviewer.
 - Multi-step writes that must succeed or fail together run in one transaction; flag partial writes left behind on error
 - Code that sets `REPEATABLE READ` or `SERIALIZABLE` must retry on SQLSTATE `40001` (serialization failure); consider retrying `40P01` (deadlock) too
 - Deadlock risk: transactions that lock the same rows or tables in different orders; lock in a consistent order (e.g. by primary key)
+- :red_circle: FAIL: `MERGE` (PG 15+) used as an upsert under concurrent writers; a concurrent insert of the same key raises a unique violation. Use `INSERT ... ON CONFLICT DO UPDATE`
 
 ### 8. Dead Tuple Management
 
@@ -151,6 +153,7 @@ Migrations: owned by migration-reviewer.
 - Business rules enforced only in application code: back them with `NOT NULL`, `UNIQUE`, `CHECK` or foreign-key constraints
 - :red_circle: FAIL: check-then-insert uniqueness (`exists()` then `create()`) without a unique constraint; concurrent requests insert duplicates
 - :white_check_mark: PASS: `UniqueConstraint` / unique index, with the integrity error handled at the call site
+- Unique constraints over nullable columns allow duplicate rows with NULLs; when NULL must count as one value, use `UNIQUE NULLS NOT DISTINCT` (PG 15+; Django `nulls_distinct=False`)
 - Columns that are always set but nullable: flag the missing `NOT NULL`
 - Foreign keys: verify the delete behaviour (`on_delete` in Django, `ondelete=` in SQLAlchemy) matches the domain; flag cascades that can delete more than intended and settings that leave orphaned or dangling rows
 - Generic or polymorphic relations (e.g. Django `GenericForeignKey`) have no database FK; flag missing cleanup of dependent rows

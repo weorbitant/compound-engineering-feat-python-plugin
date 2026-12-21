@@ -28,6 +28,21 @@ Apply these patterns when working on any project that lists `psycopg2`, `psycopg
 `requirements.txt`, or `Pipfile`. These patterns also apply when using Django ORM or
 SQLAlchemy against a PostgreSQL backend.
 
+## PostgreSQL 15-18 Features for Application Code
+
+Check the server version before relying on these:
+
+| Feature | Since | Use |
+|---------|-------|-----|
+| `MERGE` | 15 | Multi-action sync from a source; not a concurrency-safe upsert (use `ON CONFLICT`) |
+| `UNIQUE NULLS NOT DISTINCT` | 15 | Uniqueness where NULL counts as one value |
+| `MERGE ... RETURNING`, `merge_action()` | 17 | See which action touched each row |
+| `uuidv7()` | 18 | Time-ordered UUID primary keys generated in the database |
+| B-tree skip scan | 18 | Multicolumn index usable without the leading column, if it has few distinct values |
+| `OLD` / `NEW` in `RETURNING` | 18 | Before and after values from `UPDATE` / `MERGE` |
+
+Python 3.14 adds `uuid.uuid7()` for generating UUIDv7 keys in the application.
+
 ## Reference Documents
 
 - [schema-indexing.md](./references/schema-indexing.md) -- Schema design, data types,
