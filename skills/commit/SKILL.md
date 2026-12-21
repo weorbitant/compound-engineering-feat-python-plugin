@@ -156,7 +156,7 @@ Done! Created 2 commits:
 ## Balance Principle
 
 - One commit per logical unit — not per file, not per keystroke.
-- A "logical unit" is something you'd revert as a whole.
+- A "logical unit" is a change that would be reverted as a whole.
 - Different verbs ("add X" and "fix Y") → separate commits.
 - Described together ("add login with tests and config") → one commit.
 - Prefer fewer meaningful commits over many tiny ones.

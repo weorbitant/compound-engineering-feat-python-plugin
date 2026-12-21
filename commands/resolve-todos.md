@@ -1,7 +1,7 @@
 ---
 name: resolve-todos
 description: Resolve all pending CLI todos using parallel processing
-argument-hint: "[optional: specific todo ID or pattern]"
+argument-hint: "[optional: specific todo ID or pattern] [--non-interactive]"
 disable-model-invocation: true
 ---
 

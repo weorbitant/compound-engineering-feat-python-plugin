@@ -61,9 +61,6 @@ Always include: `python-quality-reviewer, pytest-reviewer, code-simplicity-revie
 
 Plus framework/database additions from tables above.
 
-### Plan review agents
-Base Python reviewers + `code-simplicity-reviewer`.
-
 ## Workflow skill auto-mapping
 
 | Detected | Skill |
@@ -85,9 +82,6 @@ Apply to all 4 workflows uniformly. Always add `pytest-patterns` to `work` and `
 ```markdown
 ---
 review_agents: [{computed agent list}]
-plan_review_agents: [{computed plan agent list}]
-frameworks: [{detected or selected}]
-database: [{detected or selected}]
 workflow_skills:
   brainstorm: [{skill list}]
   plan: [{skill list}]

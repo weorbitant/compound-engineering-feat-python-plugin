@@ -14,7 +14,7 @@ Open or close the pane with `/services`. A one-line summary also appears in the 
 
 ## What the pane shows
 
-Services are the top-level folders that contain `pyproject.toml`. The current plan is the newest root plan in `docs/superpowers/plans/` with a `services:` section; use **Switch plan** to pick another. The header names the branch and the watched checkout (the worktree where the plan's work is happening, else the session folder).
+Services are the top-level folders that contain `pyproject.toml`. The pane does not use the main plugin's service discovery: services under `services/*`, and uv workspace members deeper than one level, do not appear (a repo laid out that way shows no services), and a top-level folder the workspace excludes still does. The current plan is the newest root plan in `docs/superpowers/plans/` with a `services:` section; use **Switch plan** to pick another. The header names the branch and the watched checkout (the worktree where the plan's work is happening, else the session folder).
 
 | Column | Meaning |
 |--------|---------|
@@ -31,7 +31,7 @@ Select a service to see its tasks and changed files below the list.
 ## Actions
 
 - **Start work**: submits `/workflows:work <service plan> --services <service> --no-ship`, the same as typing it. Never passes `--method`. Hidden while the service is waiting, done, or has no plan.
-- **Ship**: shown once every service in the plan is done. Submits `/workflows:work <root plan>`, which opens one PR for the branch.
+- **Ship**: shown once every service in the plan is done. Submits `/workflows:work <root plan>`, the ship-only run: with every per-service plan `status: completed`, it skips execution, runs the quality gate and hands the branch to finishing (one PR).
 - **Open plan**: asks Claude to show the plan file.
 - **Show diff**: asks Claude to summarize that service's changes.
 

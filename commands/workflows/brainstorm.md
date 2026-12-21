@@ -18,13 +18,13 @@ If the feature description above is empty: in pipeline mode (`--non-interactive`
 
 If the `superpowers:brainstorming` skill is not available, halt and instruct the user:
 
-> "This command requires the `superpowers` plugin. Install it with:
-> `/plugin marketplace add anthropics/claude-plugins-official`
-> `/plugin install superpowers@claude-plugins-official`"
+> "This command requires the `superpowers` plugin, 7.1.0 or later. Install it with:
+> `/plugin marketplace add obra/superpowers-marketplace`
+> `/plugin install superpowers@superpowers-marketplace`"
 
 ## Step 1: Load Project Workflow Skills
 
-Read `py-micro-superpowers.local.md` in the project root (or the legacy config file listed in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md`). If found, parse the YAML frontmatter for `workflow_skills.brainstorm`. If the key contains a non-empty list of skill names, resolve each through that file's "Applying this table" rules (renamed → new name with a note, removed or unknown → skipped with a warning) and load each remaining skill now. These provide project-specific Python/Django/domain context.
+Read `py-micro-superpowers.local.md` in the project root. If found, parse the YAML frontmatter for `workflow_skills.brainstorm`. If the key contains a non-empty list of skill names, resolve each through that file's "Applying this table" rules (renamed → new name with a note, removed or unknown → skipped with a warning) and load each remaining skill now. These provide project-specific Python/Django/domain context.
 
 If no config exists or no `workflow_skills` key is present, proceed without additional skills.
 

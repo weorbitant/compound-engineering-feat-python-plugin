@@ -36,7 +36,7 @@ The baseline reviewer's prompt comes from the installed superpowers plugin (7.1.
    3. `git worktree prune` (clears stale entries from earlier runs), then `REVIEW_WT=$(mktemp -d "${TMPDIR:-/tmp}/pms-review-pr-<num>-XXXXXX")`, then `git worktree add --detach "$REVIEW_WT" FETCH_HEAD`.
    4. Run every later step inside `$REVIEW_WT`: git commands with `git -C "$REVIEW_WT"`, file reads under it, and every agent prompt names `$REVIEW_WT` as the checkout to read. The diff (Steps 2 and 7) is against the merge base with `origin/<baseRefName>`.
    5. The Output step removes it with `git worktree remove --force "$REVIEW_WT"`, also when the review fails or stops early.
-4. **Config source, PR target (both modes):** a PR must not change how it is reviewed (drop reviewers, inject review context, add its own agents or skills), so review config comes from the PR's base branch and only the code under review comes from the PR. Run `git fetch origin <baseRefName>` (pipeline mode already did), then read each config file with `git show origin/<baseRefName>:<path>`: the root and per-service `py-micro-superpowers.local.md` (per-service paths from Step 2's changed-service list), the legacy config fallback, and the `.claude/agents/<name>.md` and `.claude/skills/<name>/` files Steps 3 and 4 use. A file missing on the base branch means "not configured", even if the PR adds it. Branch and doc targets read config from the working tree as before. Steps 3, 4 and 7 apply this rule wherever they read config.
+4. **Config source, PR target (both modes):** a PR must not change how it is reviewed (drop reviewers, inject review context, add its own agents or skills), so review config comes from the PR's base branch and only the code under review comes from the PR. Run `git fetch origin <baseRefName>` (pipeline mode already did), then read each config file with `git show origin/<baseRefName>:<path>`: the root and per-service `py-micro-superpowers.local.md` (per-service paths from Step 2's changed-service list), and the `.claude/agents/<name>.md` and `.claude/skills/<name>/` files Steps 3 and 4 use. A file missing on the base branch means "not configured", even if the PR adds it. Branch and doc targets read config from the working tree as before. Steps 3, 4 and 7 apply this rule wherever they read config.
 
 ## Step 2: Microservice Detection
 
@@ -47,7 +47,7 @@ If multiple services are changed, invoke the `microservice-focus` skill (forward
 ## Step 3: Load Reviewer Roster
 
 **Single-service or non-microservice mode:**
-Read `py-micro-superpowers.local.md` in the project root (or the legacy config file listed in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md`). Use `review_agents` from the YAML frontmatter.
+Read `py-micro-superpowers.local.md` in the project root. Use `review_agents` from the YAML frontmatter.
 
 **Multi-service mode** (use the changed-service list computed in Step 2):
 For each changed service from Step 2's list, check `{service}/py-micro-superpowers.local.md` first (allows per-service agent rosters — e.g., Django agents for one, FastAPI for another). Fall back to root-level `py-micro-superpowers.local.md`.
@@ -85,7 +85,7 @@ When synthesizing findings, **discard any recommendations to delete or gitignore
 
 - `docs/plans/*.md`, `docs/superpowers/plans/*.md`
 - `docs/superpowers/specs/*.md`
-- `docs/solutions/*.md` (legacy; the knowledge-compounding pattern was dropped in v3.0.0 but historical files may remain in user repos)
+- `docs/solutions/*.md` (written by plugin versions before 3.0.0; may remain in user repos)
 - `{service}/docs/plans/*.md`, `{service}/docs/superpowers/plans/*.md`
 - `{service}/docs/superpowers/specs/*.md`
 - `{service}/docs/solutions/*.md` (legacy; same reason as above)

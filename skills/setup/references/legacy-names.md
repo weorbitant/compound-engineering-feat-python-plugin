@@ -18,15 +18,13 @@ Components removed or renamed in 5.0.0. Command names are bare, except the chang
 | create-agent-skill, heal-skill | command | removed — use superpowers:writing-skills |
 | feature-video, test-browser, agent-native-audit, generate_command | command | removed |
 | /changelog | command | removed |
-| compound-engineering.local.md | config file | py-micro-superpowers.local.md (still read as a fallback) |
+| compound-engineering.local.md | config file | no longer read since 5.0.0; rename it to `py-micro-superpowers.local.md` |
 
 ## Applying this table
 
 Never edit the user's config file while applying the table (only `/setup` rewrites it, and only after asking).
 
-**Config file.** Read `py-micro-superpowers.local.md`. If it does not exist but the legacy config file from the table does, read that instead; the schema is the same.
-
-**`review_agents` / `plan_review_agents` (Kind = agent).** Before resolving roster names to a `subagent_type`:
+**`review_agents` (Kind = agent).** Before resolving roster names to a `subagent_type`:
 
 1. A name whose "Now" is another agent is replaced by that agent. Print one line: `Roster: <old> → <new> (renamed in 5.0.0)`.
 2. A name whose "Now" starts with "removed" is dropped. Print one line: `Roster: <old> skipped (removed in 5.0.0)`.

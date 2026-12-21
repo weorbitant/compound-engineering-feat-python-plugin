@@ -14,132 +14,187 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
-A Claude Code plugin that gives Claude deep knowledge of the Python ecosystem — Django, FastAPI, pytest, Pydantic, Celery, PostgreSQL, PostGIS — and first-class support for multi-service monorepos. Built on Anthropic's [`superpowers`](https://github.com/obra/superpowers) plugin: superpowers owns the engineering process (brainstorm → plan → execute → review), this plugin supplies the Python domain expertise and microservice orchestration.
+A Claude Code plugin for teams that build Python services (Django, FastAPI, Celery, PostgreSQL, PostGIS) with Claude, in a single repo or a multi-service monorepo. It runs on top of the [`superpowers`](https://github.com/obra/superpowers) plugin: superpowers owns the process (brainstorm, plan, execute, finish), and this plugin adds the Python layer: 19 agents (13 of them Python reviewers), 16 skills, a Python quality gate (pytest, ruff, mypy, pre-commit) and service-aware orchestration for monorepos.
 
-> Formerly `compound-engineering-feat-python`. Originally forked from [Compound Engineering Plugin](https://github.com/EveryInc/compound-engineering-plugin) by [Kieran Klaassen](https://github.com/kieranklaassen), fully rewritten for the Python ecosystem.
-
-## What It Does
+After [installing](#installation) both plugins, run `/setup` once per repo, then four commands per feature:
 
 ```
-/workflows:brainstorm → /workflows:plan → /workflows:work → /workflows:review
-```
-
-Each step loads relevant skills (Django patterns, pytest conventions, PostgreSQL optimization…), spawns specialized review agents, and enforces quality gates — tests must pass, linting must be clean, pre-commit hooks must succeed — before anything ships.
-
-```mermaid
-flowchart LR
-    B["/workflows:brainstorm"] -->|spec| P["/workflows:plan"]
-    P -->|plan| W["/workflows:work"]
-    W -->|branch + commits| R["/workflows:review"]
-    R -->|findings| W
-    S[superpowers plugin<br/>process primitives] -.-> B & P & W & R
-    K[Python skills +<br/>review agents] -.-> B & P & W & R
-```
-
-For monorepos, every command detects your services (`*/pyproject.toml`), scopes work to the ones you pick, executes plans in dependency order, and propagates a `<focus_context>` block to every sub-agent so nested delegation never loses track of which service it is working on.
-
-## Installation
-
-Requires the `superpowers` plugin **v7.1.0 or later** (process primitives). The session-start check warns if it is missing or older. The official marketplace may still serve 7.0.x, so install it from the author's marketplace:
-
-```
-/plugin marketplace add obra/superpowers-marketplace
-/plugin install superpowers@superpowers-marketplace
-```
-
-Already on `superpowers@claude-plugins-official` 7.0.x? Run `/plugin uninstall superpowers@claude-plugins-official` first, so the skills are not loaded twice.
-
-Then add this repo as a marketplace and install:
-
-```
-/plugin marketplace add weorbitant/py-micro-superpowers
-/plugin install py-micro-superpowers@py-micro-superpowers
-```
-
-To install from a local clone, use `/plugin marketplace add /path/to/checkout` instead.
-
-## Quick Start
-
-```bash
-# Brainstorm a feature idea
+/setup
 /workflows:brainstorm add rate limiting to the payment API
-
-# Plan the implementation
-/workflows:plan add rate limiting with Redis sliding window
-
-# Execute the plan
+/workflows:plan docs/superpowers/specs/2026-04-01-rate-limiting-design.md
 /workflows:work docs/superpowers/plans/2026-04-01-rate-limiting.md
-
-# Review the changes
 /workflows:review
 ```
 
-Brainstorm specs land at `docs/superpowers/specs/`; plans at `docs/superpowers/plans/`.
+> Formerly `compound-engineering-feat-python`. Originally forked from [Compound Engineering Plugin](https://github.com/EveryInc/compound-engineering-plugin) by [Kieran Klaassen](https://github.com/kieranklaassen), fully rewritten for the Python ecosystem.
 
-## Core Workflow Commands
+## Prerequisites
 
-Commands use the `workflows:` prefix to avoid collisions with Claude Code built-ins (`/plan`, `/review`).
+| Tool | Needed | Used for |
+|------|--------|----------|
+| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | Required | Runs the plugin. |
+| `superpowers` 7.1.0 or later, from `obra/superpowers-marketplace` | Required | The process skills every workflow command delegates to. The session-start check warns when it is missing or older. |
+| `python3` | Required | The session-start dependency check, and the review command's lookup of superpowers' baseline reviewer. |
+| `git`, with an `origin` remote | Required | Branches, worktrees, diffs, and default-branch detection from `origin/HEAD`. |
+| `ruff`, `mypy`, `pre-commit` in each service | Required by `/workflows:work` | The Python quality gate. The brainstorm light gate skips a tool that is not installed. |
+| `gh` (authenticated) | Optional | PR targets for `/workflows:review`, `/resolve-pr-parallel`, `/reproduce-bug` and `/report-bug`. |
+| `uv` or Poetry | Optional | Runs each service's tools through `uv run` or `poetry run`, picked from the nearest lockfile. Without either, tools run bare and installs use `pip install -e .`. |
+
+## Installation
+
+1. Install `superpowers` 7.1.0 or later from its author's marketplace (the official marketplace may still serve 7.0.x):
+
+   ```
+   /plugin marketplace add obra/superpowers-marketplace
+   /plugin install superpowers@superpowers-marketplace
+   ```
+
+   Already on `superpowers@claude-plugins-official` 7.0.x? Run `/plugin uninstall superpowers@claude-plugins-official` first, so the skills are not loaded twice.
+
+2. Add this repo as a marketplace and install the plugin:
+
+   ```
+   /plugin marketplace add weorbitant/py-micro-superpowers
+   /plugin install py-micro-superpowers@py-micro-superpowers
+   ```
+
+   To install from a local clone, use `/plugin marketplace add /path/to/checkout` instead.
+
+## Quick Start
+
+| # | Run | Result |
+|---|-----|--------|
+| 0 | `/setup` | Detects your stack and writes `py-micro-superpowers.local.md`: the review roster and the skills each workflow loads. Once per repo. |
+| 1 | `/workflows:brainstorm <idea>` | A spec at `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, or, for a quick task, the change itself. |
+| 2 | `/workflows:plan <spec path>` | A committed plan at `docs/superpowers/plans/YYYY-MM-DD-<feature>.md` with `status: active`. |
+| 3 | `/workflows:work <plan path>` | The plan executed on a feature branch, the quality gate passed, then finishing: merge locally, push and open a PR, or keep the branch. |
+| 4 | `/workflows:review` | Python reviewers plus superpowers' baseline reviewer on the branch; findings reported inline. |
+
+In a monorepo each command first asks which services are in scope. See [Microservice Support](#microservice-support).
+
+## Workflows
+
+The `workflows:` prefix avoids a clash with Claude Code's built-in `/plan` and `/review`.
+
+```mermaid
+flowchart LR
+    B["/workflows:brainstorm"] -->|"spec<br/>docs/superpowers/specs/"| P["/workflows:plan"]
+    B -->|"quick task, one-file tool,<br/>change shown whole"| LG["light gate<br/>ruff, mypy, pytest"]
+    P -->|"plan, status: active<br/>docs/superpowers/plans/"| W["/workflows:work"]
+    W -->|"feature branch<br/>merged, PR or kept"| R["/workflows:review"]
+    R --> OUT["inline report<br/>P1 / P2 / P3"]
+    R -->|"--todos"| TD["todos/<br/>for /triage and /resolve-todos"]
+    B -.-> SB["superpowers:brainstorming"]
+    P -.-> SP["superpowers:writing-plans"]
+    W -.-> SW["superpowers:subagent-driven-development<br/>or superpowers:executing-plans,<br/>then superpowers:finishing-a-development-branch"]
+    R -.-> SR["superpowers baseline reviewer<br/>+ Python reviewer roster"]
+```
+
+Dotted arrows point to what each command hands the work to. Each command first loads the skills listed for it in `workflow_skills` and runs the focus gate (monorepos only).
 
 | Command | Purpose |
 |---------|---------|
-| `/workflows:brainstorm` | Explore requirements before planning (delegates to `superpowers:brainstorming`) |
-| `/workflows:plan` | Generate implementation plans (delegates to `superpowers:writing-plans`) |
-| `/workflows:work` | Execute a plan with Python quality gates, one executor run per per-service plan in wave order in a single workspace, then hand shipping to `superpowers:finishing-a-development-branch` (`--method subagent` → `superpowers:subagent-driven-development`, `--method native` → `superpowers:executing-plans`; `--no-ship` stops after the quality gate, before the PR) |
-| `/workflows:review` | Dispatches the Python reviewer roster in parallel plus superpowers' baseline reviewer; findings use the `review-contract` format and are reported inline (inline by default; `--todos` opts in to todo files) |
+| `/workflows:brainstorm` | Explore an idea with `superpowers:brainstorming`, then write a spec or build a small change. |
+| `/workflows:plan` | Turn a spec or description into a committed implementation plan with `superpowers:writing-plans`. |
+| `/workflows:work` | Execute a plan through a superpowers executor, enforce the Python quality gate, then hand off to finishing. |
+| `/workflows:review` | Run the Python reviewer roster and superpowers' baseline reviewer in parallel and merge their findings. |
 
-Each workflow command:
-- Loads project-specific skills from the `py-micro-superpowers.local.md` configuration
-- Auto-detects multi-service monorepos and adjusts behavior accordingly
-- Propagates service context to all sub-agents to prevent focus loss
-- Accepts `--non-interactive` (all four commands): never asks questions (brainstorm takes the description as the full intent and records its own calls in the spec); without `--services` it focuses every discovered service. `--services` alone only skips the service prompt
+Flags:
 
-## Utility Commands
+- `--services svc-a,svc-b` (all four): focus on these services and skip the service prompt. Every other question is still asked.
+- `--non-interactive` (all four): pipeline mode, described under [Microservice Support](#microservice-support).
+- `--method subagent|native` (work): Subagent-driven (`superpowers:subagent-driven-development`: a fresh implementer and reviewer per task) or Native (`superpowers:executing-plans`: this session implements, one whole-branch review). Default: the method picked at the end of `/workflows:plan`, else a question; Subagent-driven in pipeline mode.
+- `--no-ship` (work): stop after the quality gate, before finishing.
+- `--todos` (review): also write each finding as a todo file under `todos/` for `/triage` and `/resolve-todos`. `--no-todos` (4.4.0) is accepted and ignored.
+
+### Brainstorm outcomes
+
+`superpowers:brainstorming` sizes the work. A **small change** or **project** gets a spec; next step is `/workflows:plan <spec path>`. A **quick task**, **one-file tool** or **change shown whole** is built at once, with no spec. Those three skip `/workflows:work`, so brainstorm runs a light gate on every service with changed files: `ruff check`, `ruff format --check`, `mypy .` (or the configured type checker) and `pytest -q`. It reports pass or fail and fixes nothing.
+
+### How `/workflows:work` runs
+
+1. **Load context.** Workflow skills, the focus gate, and the wave order for multi-service plans.
+2. **Workspace.** One worktree and feature branch via `superpowers:using-git-worktrees`, then install and a baseline `pytest` per service. The plan must be committed (`/workflows:plan` commits it), because the worktree is created from `HEAD`.
+3. **Execute.** One executor run per plan: the input plan, or each per-service plan in wave order, one at a time.
+4. **Quality gate (mandatory).** The full `pytest` suite and the `python-lint` agent (ruff, mypy) per service, then `pre-commit run --all-files`, looping until all pass. For risky changes it can also run the `review_agents` roster. Then it writes a Post-Deploy Monitoring & Validation section for the PR, marks finished per-service plans `status: completed` and commits the gate's fixes by path.
+5. **Finish.** `superpowers:finishing-a-development-branch` offers: merge locally, push and create a PR, or keep the branch. In pipeline mode it pushes and opens the PR without asking. Only after a merge or a PR is the input plan marked `completed`.
+
+It never skips hooks (`--no-verify`) and never ships with failing tests.
+
+### How `/workflows:review` runs
+
+Targets: empty (the current branch against the default branch), a PR number or GitHub URL, a branch name, or a `.md` plan or spec.
+
+```mermaid
+flowchart TD
+    T["review target"] --> CFG["py-micro-superpowers.local.md<br/>per-service file first<br/>PR target: read from the base branch"]
+    CFG --> ROS["review_agents roster<br/>python-lint dropped,<br/>4.x names mapped via legacy-names.md"]
+    T --> MIG{"migrations in the diff?"}
+    MIG -->|yes| MR["migration-reviewer"]
+    ROS --> DISPATCH["parallel dispatch, one message"]
+    MR --> DISPATCH
+    CS["code-simplicity-reviewer<br/>always"] --> DISPATCH
+    BL["superpowers baseline reviewer<br/>code-reviewer.md, general-purpose"] --> DISPATCH
+    DISPATCH --> MERGE["merge: P1/P2/P3, dedupe,<br/>drop protected artifacts"]
+    MERGE --> OUT["inline report<br/>+ baseline verdict + Go/No-Go"]
+    MERGE -.->|"--todos"| TODO["todos/*.md"]
+```
+
+- **Config from the base branch.** For a PR target, the roster, review context, project agents and project skills come from the PR's base branch, so a PR cannot change how it is reviewed. Branch and doc targets read the working tree.
+- **PR targets.** Interactive mode checks out the PR (or uses a worktree). Pipeline mode never switches your branch: it reviews the PR in a temporary detached worktree, and needs a clean working tree.
+- **Doc targets** (`.md`): only `architecture-strategist` plus the roster's stack reviewers and project agents whose stack the document names; no diff, no simplicity reviewer, no baseline.
+- **Output.** Findings use the `review-contract` format, mapped to P1/P2/P3. "Declined to judge" items are listed for you to decide. `migration-reviewer` adds a Go/No-Go section. Without a config file, interactive mode runs `/setup` first; pipeline mode and PR targets run with no roster (the simplicity and baseline reviewers still run).
+
+## Commands
 
 | Command | Description |
 |---------|-------------|
-| `/deepen-plan` | Enrich a plan with parallel research agents for each section |
-| `/reproduce-bug` | Reproduce a bug as a failing pytest test |
-| `/resolve-todos` | Resolve pending todo files under `todos/` in parallel |
-| `/triage` | Triage and prioritize issues |
-| `/report-bug` | Report a plugin bug |
+| `/setup` | Detect the stack and write `py-micro-superpowers.local.md` (roster and workflow skills). Rewrites 4.x names only after asking. |
+| `/deepen-plan <plan>` | Enrich each section of a plan with parallel research agents and matching skills. |
+| `/reproduce-bug <issue>` | Reproduce a GitHub issue as a failing pytest test. |
+| `/triage` | Go through findings or pending todos one at a time: approve (pending → ready), skip, or edit first. Writes no code. |
+| `/resolve-todos` | Resolve todo files under `todos/` in parallel with `pr-comment-resolver` agents, then commit. |
+| `/resolve-pr-parallel` | Resolve unresolved PR review threads in parallel, then mark them resolved on GitHub. |
+| `/commit` | Group uncommitted changes into logical conventional commits with gitmoji. |
+| `/report-bug` | File a bug against this plugin as a GitHub issue. |
+
+`/setup`, `/resolve-pr-parallel` and `/commit` are skills you invoke by name. `/resolve-todos` and `/resolve-pr-parallel` never push without asking; with `--non-interactive` they skip the push. `/setup` honors `--non-interactive` only for the legacy-name rewrite: it prints the proposal and stops.
 
 ## Agents (19)
 
-Agents run as sub-processes during workflows, grouped by specialization. A 3-tier model strategy keeps cost proportional to stakes:
+Workflows dispatch agents as sub-processes. The model tier follows the stakes:
 
-- **Opus** — high-stakes judgment: architecture, security, migrations, data integrity, performance
-- **Sonnet** — domain review and research: framework reviewers, researchers
-- **Haiku** — mechanical tasks: linting and type-checking
+- **Opus**: architecture, security, migrations and deploy safety, performance, and user-flow gap analysis of specs (`spec-flow-analyzer`).
+- **Sonnet**: framework and test reviewers, researchers, PR comment resolution.
+- **Haiku**: linting and type-checking.
 
-Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by the plugin's skills for deep reference. When a finding hinges on version-specific library behavior they aren't certain of, they verify it against live docs through the bundled context7 MCP server rather than asserting from memory.
+Plugin agents are dispatched as `py-micro-superpowers:<dir>:<name>`, for example `py-micro-superpowers:review:python-quality-reviewer`. Roster entries in `review_agents` stay bare names. Review and research agents are read-only and honor `<focus_context>`; review agents also preload the `review-contract` skill. When a finding depends on version-specific library behaviour, reviewers check it through the bundled context7 MCP server instead of asserting from memory.
 
 ### Review
 
-Plugin agents are dispatched as `py-micro-superpowers:<dir>:<name>` (for example `py-micro-superpowers:review:python-quality-reviewer`); roster entries in `review_agents` stay bare names.
-
-> `python-lint` runs in `/workflows:work`'s quality gate and is no longer part of `/workflows:review`. Review and research agents are read-only.
-
 | Agent | Model | Focus |
 |-------|-------|-------|
-| `python-quality-reviewer` | sonnet | Semantic typing, Pydantic v2, error handling, readability (mechanical style left to ruff) |
-| `django-reviewer` | sonnet | Models, views, URLs, admin, signals, middleware, Ninja |
+| `python-quality-reviewer` | sonnet | Semantic typing, Pydantic v2, error handling, readability (mechanical style is left to ruff) |
+| `django-reviewer` | sonnet | Models, views, URLs, admin, signals, middleware, Django Ninja |
 | `django-drf-reviewer` | sonnet | DRF serializers, viewsets, permissions, pagination |
 | `django-celery-reviewer` | sonnet | Task design, idempotency, retry strategy, queue routing |
-| `fastapi-reviewer` | sonnet | Routes, DI, async correctness, OpenAPI + SQLAlchemy data layer |
+| `fastapi-reviewer` | sonnet | Routes, DI, async correctness, OpenAPI, plus the SQLAlchemy data layer |
 | `pytest-reviewer` | sonnet | Fixtures, isolation, assertions, mocking, async |
-| `postgresql-reviewer` | sonnet | N+1 queries, indexing, query optimization, constraints, transactions, connection pooling |
+| `postgresql-reviewer` | sonnet | N+1 queries, indexing, constraints, transactions, connection pooling |
 | `postgis-reviewer` | sonnet | SRID consistency, spatial indexing, GeoDjango |
-| `migration-reviewer` | opus | Migration safety, backfills, schema drift, deploy Go/No-Go and service order (Django + Alembic) |
+| `migration-reviewer` | opus | Migration safety, backfills, schema drift, deploy Go/No-Go and service order (Django and Alembic) |
 | `architecture-strategist` | opus | Architectural integrity, patterns, anti-patterns, duplication |
 | `performance-oracle` | opus | Algorithmic complexity, async runtime, memory, caching |
-| `security-sentinel` | opus | Security audits, PII handling, OWASP compliance |
-| `code-simplicity-reviewer` | sonnet | Final pass for simplicity and minimalism |
+| `security-sentinel` | opus | Security audits, PII handling, OWASP |
+| `code-simplicity-reviewer` | sonnet | Final pass for simplicity and minimalism; always runs in `/workflows:review` |
+
+`python-lint` runs in `/workflows:work`'s quality gate, not in review; review drops it from the roster with a note.
 
 ### Research
 
 | Agent | Model | Focus |
 |-------|-------|-------|
-| `best-practices-researcher` | sonnet | Official docs, version constraints, community best practices |
+| `best-practices-researcher` | sonnet | Official docs, version constraints, community practice |
 | `git-history-analyzer` | sonnet | Git history and code evolution |
 | `repo-research-analyst` | sonnet | Repository structure, service map, compose and CI, conventions |
 
@@ -147,133 +202,129 @@ Plugin agents are dispatched as `py-micro-superpowers:<dir>:<name>` (for example
 
 | Agent | Model | Focus |
 |-------|-------|-------|
-| `python-lint` | haiku | ruff + mypy linting and type-checking |
-| `pr-comment-resolver` | sonnet | PR comment resolution |
-| `spec-flow-analyzer` | opus | User flow gap analysis |
+| `python-lint` | haiku | ruff and mypy: lint, format check, type check |
+| `pr-comment-resolver` | sonnet | Implements one review comment or todo |
+| `spec-flow-analyzer` | opus | User-flow gaps in a spec or plan |
 
 ## Skills (16)
 
-Skills provide domain knowledge that agents and workflows load on demand — reference documentation, conventions, and patterns. Process primitives (brainstorming, planning, TDD, git worktrees, parallel agents) come from the `superpowers` plugin.
+Skills hold domain knowledge that commands and agents load on demand. Process skills (brainstorming, planning, TDD, worktrees, parallel agents) come from superpowers.
 
-### Python Core
-- **`python-style`** — PEP 8, naming, imports, logging with emoji prefixes
-- **`python-typing`** — Type hints, Pydantic v2, Protocol, generics
+| Group | Skill | Covers |
+|-------|-------|--------|
+| Python | `python-style` | PEP 8 overrides, naming, imports, ruff, logging with emoji prefixes |
+| Python | `python-typing` | PEP 695 type hints, Protocols, generics, Pydantic v2 |
+| Django | `django-patterns` | Models, views, admin, signals, middleware, Django Ninja |
+| Django | `django-drf` | DRF serializers, viewsets, permissions, authentication |
+| Django | `celery-channels` | Celery tasks (Django or FastAPI), Django Channels |
+| FastAPI | `fastapi-patterns` | Routes, dependency injection, async patterns, auth |
+| FastAPI | `sqlalchemy-patterns` | SQLAlchemy 2.x (with or without FastAPI), Alembic |
+| Testing | `pytest-patterns` | Fixtures, parametrize, mocking, async tests |
+| Database | `postgresql-patterns` | Schema design, indexing, query optimization, monitoring |
+| Database | `postgis-patterns` | Spatial queries, GeoDjango, GeoAlchemy2 |
+| Review | `review-contract` | The finding format every review agent uses |
+| Monorepo | `microservice-focus` | Service discovery, `--services`, the focus gate, `<focus_context>` |
+| Tools | `setup` | Interactive configuration (`/setup`) |
+| Tools | `commit` | Conventional commits with gitmoji, logical grouping, pre-commit handling |
+| Tools | `file-todos` | File-based todos under `todos/` |
+| Tools | `resolve-pr-parallel` | Parallel PR comment resolution |
 
-### Django
-- **`django-patterns`** — Models, views, admin, signals, middleware, Django Ninja
-- **`django-drf`** — DRF serializers, viewsets, permissions, authentication
-- **`celery-channels`** — Celery task patterns (Django or FastAPI), Django Channels (Django only)
+The twelve knowledge skills (all but `setup`, `commit`, `file-todos` and `resolve-pr-parallel`) are hidden from the `/` menu; commands, agents and Claude load them when relevant.
 
-### FastAPI
-- **`fastapi-patterns`** — Routes, dependency injection, async patterns, auth
-- **`sqlalchemy-patterns`** — SQLAlchemy 2.x (with or without FastAPI), Alembic migrations
+## MCP Server
 
-### Testing
-- **`pytest-patterns`** — Fixtures, parametrize, mocking, async testing
+| Server | Purpose | Tools |
+|--------|---------|-------|
+| `context7` | Current framework and library documentation | `resolve-library-id`, `query-docs` |
 
-### Database
-- **`postgresql-patterns`** — Schema design, indexing, query optimization, monitoring
-- **`postgis-patterns`** — Spatial queries, GeoDjango, GeoAlchemy2
-
-### Review
-- **`review-contract`** — Shared finding format preloaded by every review agent
-
-### Microservice Support
-- **`microservice-focus`** — Service discovery, `--services` parsing, multi-service prompting, `<focus_context>` construction
-
-### Development Tools
-- **`setup`** — Interactive project configuration for review agents and workflow skills
-
-### Content & Workflow
-- **`commit`** — Conventional commits with gitmoji, logical grouping, pre-commit handling
-- **`file-todos`** — File-based todo tracking
-- **`resolve-pr-parallel`** — Parallel PR comment resolution
-
-## MCP Servers
-
-| Server | Description | Tools |
-|--------|-------------|-------|
-| `context7` | Framework documentation lookup | `resolve-library-id`, `query-docs` |
-
-Supports 100+ frameworks including Django, FastAPI, SQLAlchemy, Celery, and more. Starts automatically when the plugin is enabled. If it doesn't, add it manually:
+It starts with the plugin. If it does not, add it by hand:
 
 ```bash
 claude mcp add --transport http context7 https://mcp.context7.com/mcp
 ```
 
-Or add it to a project `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "context7": { "type": "http", "url": "https://mcp.context7.com/mcp" }
-  }
-}
-```
-
 ## Configuration
 
-### Workflow Skills
+Configuration lives in `py-micro-superpowers.local.md` at the repo root: YAML frontmatter plus a markdown body. `/setup` writes it; you can edit it by hand.
 
-Customize which skills load per workflow via `py-micro-superpowers.local.md` in your project root (legacy 4.x config files and component names still load):
-
-```yaml
+```markdown
 ---
+review_agents: [python-quality-reviewer, pytest-reviewer, code-simplicity-reviewer, security-sentinel, performance-oracle, fastapi-reviewer]
 workflow_skills:
-  brainstorm: [django-patterns, my-company-domain]
-  plan: [django-patterns]
-  work: [django-patterns, pytest-patterns]
-  review: [django-patterns, pytest-patterns]
+  brainstorm: [fastapi-patterns]
+  plan: [fastapi-patterns]
+  work: [fastapi-patterns, pytest-patterns]
+  review: [fastapi-patterns, pytest-patterns]
 ---
+
+# Review Context
+
+Services keep state in memory on purpose; do not flag the missing database.
 ```
 
-Skills are **additive** — loaded alongside each command's built-in skills. Project-local skills in `.claude/skills/` can also be referenced by name.
+| Key | Value | Read by |
+|-----|-------|---------|
+| `review_agents` | Bare agent names: plugin agents or project agents in `.claude/agents/<name>.md` | `/workflows:review`; `/workflows:work`'s optional reviewers |
+| `workflow_skills.brainstorm` | Skill names, loaded in addition to the command's own | `/workflows:brainstorm` |
+| `workflow_skills.plan` | Same | `/workflows:plan`, `/deepen-plan` |
+| `workflow_skills.work` | Same | `/workflows:work` |
+| `workflow_skills.review` | Same | `/workflows:review` |
 
-### Review Agents
-
-Run `/setup` — it auto-detects your stack (Django, FastAPI, DRF, Celery, SQLAlchemy, PostgreSQL, PostGIS, Pydantic) and writes the `review_agents` roster used by `/workflows:review` into `py-micro-superpowers.local.md`.
+- **Skill names** can be this plugin's skills, project skills in `.claude/skills/`, or your own. A missing key or empty list adds nothing. An unknown name is skipped with a warning.
+- **Markdown body.** Everything below the frontmatter is passed to reviewers as a `<review_context>` block, by `/workflows:review` and by `/workflows:work`'s optional reviewers. Use it for project rules reviewers should know.
+- **Per-service config.** In a monorepo, `/workflows:review` reads `{service}/py-micro-superpowers.local.md` for each changed service first and falls back to the root file, so services can have different rosters.
+- **PR reviews** read all of this from the PR's base branch.
+- **4.x configs.** Old agent and skill names still resolve; they are listed in [legacy-names.md](skills/setup/references/legacy-names.md). Configs are never rewritten except by `/setup`, after asking.
 
 ## Microservice Support
 
-Focus Gate logic lives in the `microservice-focus` skill, invoked once by each workflow command:
+Multi-service mode turns on when discovery finds two or more services, or when `--services` is passed. Otherwise every command treats the repo as one service.
 
-- **Auto-detection** — discovers services by the rules in [service-discovery.md](skills/microservice-focus/references/service-discovery.md): uv workspace members first, else `*/pyproject.toml` and `services/*/pyproject.toml`
-- **Focus Gate** — each workflow command prompts for relevant services (or accepts `--services`)
-- **Dependency-aware execution** — plans with `services:` YAML frontmatter execute in topological order (wavefront pattern)
-- **Per-service context** — loads each service's README, dependencies, and structure before acting
-- **Stack-aware routing** — Django patterns for Django services, FastAPI for FastAPI, per-service agent rosters
-
-### Pipeline Mode
-
-All workflow commands accept `--services` (skips the service prompt only) and `--non-interactive` (skips every question) for automated invocation:
-
-```bash
-/workflows:brainstorm --services order-service,payment-service --non-interactive "add cross-service event bus"
+```mermaid
+flowchart TD
+    D["service discovery<br/>uv workspace members, else<br/>*/pyproject.toml + services/*/pyproject.toml"] --> G{"focus gate"}
+    G -->|"--services, a prompt,<br/>or all in pipeline mode"| FC["focus_context block<br/>passed to sub-agents"]
+    FC --> SPEC["brainstorm: spec copy per service<br/>{service}/docs/superpowers/specs/"]
+    SPEC --> PLAN["plan: root overview with services: graph<br/>+ {service}/docs/superpowers/plans/"]
+    PLAN --> W1["work: wave 1<br/>services with no depends_on"]
+    W1 --> W2["work: wave 2, 3 ...<br/>one service at a time, one worktree"]
+    W2 --> GATE["quality gate per service"]
+    SHIP["ship-only: /workflows:work root plan<br/>all per-service plans completed"] --> GATE
+    GATE --> FIN["finishing: one branch, one PR"]
 ```
 
-Without `--services`, pipeline mode focuses every discovered service, except that a spec's `## Services` section limits the spec copies and the plan split to the services it names.
+- **Service discovery** follows [service-discovery.md](skills/microservice-focus/references/service-discovery.md): uv workspace members first, else top-level and `services/*` folders with a `pyproject.toml`.
+- **Focus gate.** Each workflow command asks which services are in scope, or takes `--services`. The chosen services, their stacks and their internal dependencies go into a `<focus_context>` block that every sub-agent receives, so nested agents stay on the right services. superpowers' executors are the exception: they get the service from the plan header instead.
+- **Runner detection.** Each service's tools run as `uv run`, `poetry run` or bare, picked by walking up from the service to the repo root until a `uv.lock`, a `poetry.lock` or a Poetry `pyproject.toml` decides, so uv workspace members use the workspace's `uv.lock`. See the same file.
+- **Dependency order.** `/workflows:plan` writes a `services:` graph (`depends_on`) into the root plan. `/workflows:work` runs the per-service plans in waves; services in a cycle are treated as independent.
+- **Ship-only run.** `/workflows:work <root plan>` when every per-service plan is `status: completed` skips execution and goes straight to the quality gate and finishing. This is how you ship after running services one by one with `--services <svc> --no-ship`; the services pane's Ship button uses it.
+- **Per-service rosters.** `/workflows:review` loads each changed service's own config, if it has one.
 
-### Documentation Output
+### Where documents go
 
-| Doc Type | Single Service | Multi-Service |
-|----------|---------------|---------------|
-| Specs | `docs/superpowers/specs/` | `{service}/docs/superpowers/specs/` per service |
-| Plans | `docs/superpowers/plans/` | Root overview + per-service plan files under `{service}/docs/superpowers/plans/` |
+| Document | Single service | Multi-service |
+|----------|----------------|---------------|
+| Spec | `docs/superpowers/specs/` | A copy per target service in `{service}/docs/superpowers/specs/`; the root copy is removed |
+| Plan | `docs/superpowers/plans/` | Root overview (graph, order, links) in `docs/superpowers/plans/`, plus a plan per service in `{service}/docs/superpowers/plans/` |
 
-## How It Works
+### Pipeline mode
 
-`/workflows:work` is the engine that turns plans into shipped code:
+`--non-interactive` turns on pipeline mode for automated runs: no command asks a question. `--services` alone does not turn it on; it only skips the service prompt.
 
-1. **Load context** — project workflow skills + microservice focus gate (execution order for multi-service plans)
-2. **Delegate execution** — Subagent-driven (`superpowers:subagent-driven-development`: fresh implementer + reviewer per task) or Native (`superpowers:executing-plans`: this session implements, one whole-branch review). Pick with `--method`, or reuse the choice made at the end of `/workflows:plan`
-3. **Python quality gate (mandatory)** — full pytest suite + ruff + mypy + pre-commit hooks must all pass; loops until clean
-4. **Finish** — commit the gate's fixes by path, then hand off to `superpowers:finishing-a-development-branch` (merge, push and open a PR, keep, or discard), passing the deferred items, rulings and a Post-Deploy Monitoring & Validation section for the PR body. With `--non-interactive` it pushes and opens the PR without asking
+```
+/workflows:brainstorm --services orders,payments --non-interactive "add refunds"
+```
 
-Never ships with failing tests, never skips hooks.
+- Without `--services`, every discovered service is in focus, except that a spec's `## Services` section limits the spec copies and the plan split to the services it names.
+- Brainstorm takes the description as the full intent and records its own decisions in the spec as assumptions.
+- A missing argument stops with an error. `/workflows:work` without a plan path picks the newest root plan with `status: active`.
+- `/workflows:work` uses Subagent-driven unless `--method` says otherwise, and pushes and opens the PR at finishing.
+- `/workflows:review` writes no todo files unless `--todos` is given.
+- `/resolve-todos` and `/resolve-pr-parallel` skip the push. `/setup` prints a proposed legacy-name rewrite and stops.
 
-## Services pane (optional)
+### Services pane (optional)
 
-`mods/services-pane/` is a separate, optional plugin in this repository: a live pane beside the chat that shows each service's planned vs actual changes, run waves, plan progress and last test result, with buttons to start work per service. The main plugin does not depend on it. Early access: it uses Claude Code's mod API, which may change.
+`mods/services-pane/` is a separate, optional plugin: a live pane beside the chat with each service's planned and actual changes, waves, plan progress and last test result, plus Start work and Ship buttons. The main plugin does not depend on it. It uses Claude Code's early-access mod API, which may change, and it lists only top-level service folders.
 
 ```
 /plugin install services-pane@py-micro-superpowers
@@ -283,35 +334,60 @@ Open it with `/services`. See [mods/services-pane/README.md](mods/services-pane/
 
 ## Try It Locally
 
-[`examples/monorepo/`](examples/monorepo/README.md) holds three tiny FastAPI services (`lib-common`, `orders`, `payments`). Spin up a throwaway copy as its own git repo and load this checkout of the plugin:
+[`examples/monorepo/`](examples/monorepo/README.md) holds three small FastAPI services (`lib-common`, `orders`, `payments`). `scripts/sandbox.sh` copies it into a throwaway git repo, with a local bare repo next to it as `origin`, and loads this checkout of the plugin:
 
 ```bash
 ./scripts/sandbox.sh --install
 cd <printed path> && claude --plugin-dir <this repo>
 ```
 
-The example README walks through brainstorm → plan → work → review on a cross-service feature and says what to check at each step. CI runs the example's pytest, ruff and mypy so it stays green.
+The example README walks through brainstorm → plan → work → review on a cross-service feature and says what to check at each step. The local `origin` is not GitHub, so keep the branch at finishing (or pass `--no-ship`). CI runs the example's pytest, ruff and mypy.
 
-## Development
+## Upgrading from 4.x
 
-`scripts/validate.sh` runs the structural checks CI enforces on every push: frontmatter integrity, reference-link resolution, script compilation, stale-reference guards, and component-count consistency.
+- Read the 5.0.0 "Upgrading" list and the 4.4.0 "Upgrade notes" in [CHANGELOG.md](CHANGELOG.md). Coming from 4.3.x, you need superpowers 7.1.0 from `obra/superpowers-marketplace`.
+- Old names in your config keep working; [legacy-names.md](skills/setup/references/legacy-names.md) lists what each maps to.
+- `/workflows:review` now reports inline; pass `--todos` to get todo files.
+- Run `/setup` to refresh the roster and drop old names.
 
-## Version History
+## Troubleshooting
 
-See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
-
-**Current version: 5.0.0** — Python-only cut, merged reviewers, refreshed guidance; see CHANGELOG.
+| Symptom | Fix |
+|---------|-----|
+| Session start: `superpowers is not installed` | Install it from `obra/superpowers-marketplace` (see [Installation](#installation)). |
+| Session start: `superpowers X is older than 7.1.0` | The official marketplace may still serve 7.0.x. Run `/plugin uninstall superpowers@claude-plugins-official`, then install from `obra/superpowers-marketplace`. |
+| Session start: `superpowers X is a prerelease older than 7.1.0` | Install the 7.1.0 release from `obra/superpowers-marketplace`. |
+| Session start: `python3 is not on PATH` | Install `python3` and restart Claude Code. The check cannot verify superpowers without it. |
+| Session start: `could not read installed_plugins.json` | The file is not valid JSON. Restart Claude Code, or reinstall superpowers. |
+| `Agent type not found` | A dispatch used the flat name `py-micro-superpowers:<name>`. Plugin agents are `py-micro-superpowers:<dir>:<name>`. In `review_agents`, use bare names. |
+| A command stops because it cannot find the default branch | It reads `origin/HEAD` and never assumes `main`. Add a remote (`git remote add origin <url>`), then run `git remote set-head origin --auto`. |
+| `No active plan under docs/superpowers/plans/` (pipeline mode) | Pass the plan path, or make sure the root plan's frontmatter has `status: active`. Plans marked `completed` are skipped. |
+| `/workflows:work` stops: plan missing from the worktree | The worktree is created from `HEAD`. Commit the plan and run again. |
+| Light gate prints `[service] mypy skipped: not installed` | `<runner> mypy --version` failed in that service. Add the tool to the service's dev dependencies, or check which lockfile selects the runner. |
+| `Working tree is not clean; commit or stash changes before a pipeline PR review.` | Commit or stash, then rerun. |
+| `Baseline reviewer skipped (superpowers >= 7.1.0 code-reviewer.md not found)` | superpowers 7.1.0 is not installed at user scope or for this project. The rest of the review still ran. |
+| No services in the services pane | The pane lists only top-level folders with a `pyproject.toml`; `services/*` and nested uv workspace members do not appear. |
 
 ## Contributing
 
-Contributions are welcome. The plugin is open source under the MIT license.
+Contributions are welcome under the MIT license.
 
-1. Fork the repo and create a feature branch
-2. Follow the conventions encoded in the plugin's own skills (PEP 8, type hints, pytest, conventional commits)
-3. Run `./scripts/validate.sh` and the plugin against itself (`/workflows:review`) before opening a PR
-4. Open a PR against `main` — include a short rationale and any relevant plan/spec docs
+1. Read [CLAUDE.md](CLAUDE.md): versioning, naming, the checklists for adding agents, skills and commands, and what `scripts/validate.sh` checks.
+2. Fork the repo and create a feature branch.
+3. Run `./scripts/validate.sh` (frontmatter, links, references, versions, leftover names, and that `plugin.json`'s description states the agent, command and skill counts on disk) and, on your change, `/workflows:review`.
+4. Open a PR against `main` with a short rationale.
 
-Issues, ideas, and discussion: [GitHub Issues](https://github.com/weorbitant/py-micro-superpowers/issues).
+CI (`.github/workflows/validate.yml`) runs on pull requests and on pushes to `main`: `validate.sh` plus shellcheck, `claude plugin validate` plus the services-pane tests, and the example monorepo's pytest, ruff and mypy.
+
+[docs/](docs/README.md) holds the design records (specs, plans, verification) of this plugin's own releases. They are history, not user documentation.
+
+Issues and ideas: [GitHub Issues](https://github.com/weorbitant/py-micro-superpowers/issues).
+
+## Version History
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+**Current version: 5.0.0**: Python-only cut, merged reviewers, refreshed guidance.
 
 ## License
 

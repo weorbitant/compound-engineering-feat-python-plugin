@@ -1,6 +1,6 @@
 # Services Pane — design
 
-**Status:** draft for approval (builder check done) · 2026-11-05
+**Status:** implemented (4.3.0) · 2026-11-05
 
 ## Intent
 

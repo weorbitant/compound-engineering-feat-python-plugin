@@ -1,8 +1,5 @@
 ---
 review_agents: [python-quality-reviewer, pytest-reviewer, code-simplicity-reviewer, security-sentinel, performance-oracle, fastapi-reviewer]
-plan_review_agents: [python-quality-reviewer, pytest-reviewer, python-lint, code-simplicity-reviewer]
-frameworks: [fastapi, pydantic]
-database: []
 workflow_skills:
   brainstorm: [fastapi-patterns]
   plan: [fastapi-patterns]
