@@ -47,7 +47,7 @@ Invoke the `superpowers:brainstorming` skill. Pass:
 - The `<focus_context>` block returned from Step 2 (so the superpowers skill includes it in any sub-agent prompts it spawns).
 - A note that any Python `workflow_skills` listed above are already loaded in the conversation as additional context.
 - An instruction to include the `<focus_context>` block in the builder-check subagent prompt it dispatches.
-- **An instruction to return control to this wrapper once the design is approved, instead of invoking `superpowers:writing-plans`.** This wrapper owns the plan handoff so `/workflows:plan` can run the focus gate and the per-service split.
+- **An instruction to return control to this wrapper when it finishes a build outcome (quick task, one-file tool, change shown whole) or once the spec is approved, instead of invoking `superpowers:writing-plans`.** This wrapper owns the plan handoff so `/workflows:plan` can run the focus gate and the per-service split.
 
 The superpowers skill drives the rest of the conversation: it draws out intent, plays back what it heard, and sizes the work. Control then returns to this wrapper.
 
@@ -65,7 +65,7 @@ The superpowers skill drives the rest of the conversation: it draws out intent, 
 
 ### Light gate
 
-The three build outcomes write code without `/workflows:work`'s quality gate, so check it here. For each service with changed files (map `git status --porcelain` paths to their `*/pyproject.toml` directories; the repo root in single-service mode), run with that service's runner (`uv.lock` → `uv run`; `poetry.lock` or `[tool.poetry]` → `poetry run`; otherwise bare):
+The three build outcomes write code without `/workflows:work`'s quality gate, so check it here. For each service with changed files (map `git status --porcelain` paths to their `*/pyproject.toml` directories; the repo root in single-service mode), run each command inside the service directory as `bash -c 'cd {path} && <runner> <cmd>'`. `{path}` is the service's path from `<focus_context>` (the repo root in single-service mode); `<runner>` is `uv run` if `{path}/uv.lock` exists, `poetry run` if `{path}/poetry.lock` exists or `{path}/pyproject.toml` has `[tool.poetry]`, and nothing otherwise. `<cmd>` is, in order:
 
 1. `ruff check`
 2. `ruff format --check`
