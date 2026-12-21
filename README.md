@@ -7,7 +7,7 @@
 <p align="center"><strong>Superpowers for Python microservices.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-4.2.0-6366f1" alt="Version 4.2.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-4.3.1-6366f1" alt="Version 4.3.1"></a>
   <img src="https://img.shields.io/badge/agents-25-4b8bbe" alt="25 agents">
   <img src="https://img.shields.io/badge/commands-17-4b8bbe" alt="17 commands">
   <img src="https://img.shields.io/badge/skills-21-4b8bbe" alt="21 skills">
@@ -320,7 +320,7 @@ The example README walks through brainstorm → plan → work → review on a cr
 
 See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
 
-**Current version: 4.3.0** — adds the optional `services-pane` mod and `--no-ship` for `/workflows:work`.
+**Current version: 4.3.1** — services-pane fixes and a stricter `validate.sh`; see CHANGELOG.
 
 ## Contributing
 
