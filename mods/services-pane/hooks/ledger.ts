@@ -1,9 +1,9 @@
-/** Task numbers marked complete in a superpowers progress ledger. */
-export const completedTasks = (progressMd: string): Set<number> => {
-  const done = new Set<number>()
+/** Task ids marked complete in a superpowers progress ledger. */
+export const completedTasks = (progressMd: string): Set<string> => {
+  const done = new Set<string>()
   for (const line of progressMd.split('\n')) {
-    const m = /^Task (\d+): complete\b/.exec(line)
-    if (m) done.add(Number(m[1]))
+    const m = /^Task ([A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*): complete\b/.exec(line)
+    if (m) done.add(m[1])
   }
   return done
 }

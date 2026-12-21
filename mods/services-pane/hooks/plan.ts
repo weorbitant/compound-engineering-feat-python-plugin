@@ -76,9 +76,9 @@ const parseTasks = (lines: string[]): PlanTask[] => {
   let cur: PlanTask | null = null
   let inFiles = false
   for (const line of lines) {
-    const head = /^###\s+Task\s+(\d+):\s*(.+?)\s*$/.exec(line)
+    const head = /^###\s+Task\s+([A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*):\s*(.+?)\s*$/.exec(line)
     if (head) {
-      cur = { n: Number(head[1]), title: head[2], files: [] }
+      cur = { id: head[1], title: head[2], files: [] }
       tasks.push(cur)
       inFiles = false
       continue

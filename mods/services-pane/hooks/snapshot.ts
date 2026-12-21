@@ -190,9 +190,9 @@ export async function buildSnapshot($: EngineInterface, cwd: string): Promise<Sn
     const isDone = info?.status === 'completed'
     const workspace = planPath === null ? null : matchWorkspace(markers, planPath)
     const ledger = workspace === null ? null : await readText($, `${checkout}/${SDD_DIR}/${workspace}/progress.md`)
-    const numbers = tasks.map(t => t.n)
+    const ids = tasks.map(t => t.id)
     const logged = ledger === null ? null : completedTasks(ledger)
-    const doneTasks = logged !== null ? numbers.filter(n => logged.has(n)) : isDone ? numbers : []
+    const doneTasks = logged !== null ? ids.filter(id => logged.has(id)) : isDone ? ids : []
     const changed = groups === null ? null : Object.hasOwn(groups, name) ? groups[name] : []
     return {
       name,

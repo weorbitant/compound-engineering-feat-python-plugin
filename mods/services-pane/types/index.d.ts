@@ -1,5 +1,5 @@
 export type DependsOn = { service: string; reason?: string }
-export type PlanTask = { n: number; title: string; files: string[] }
+export type PlanTask = { id: string; title: string; files: string[] }
 export type PlanInfo = {
   status: 'active' | 'completed' | null
   services: Record<string, DependsOn[]> | null
@@ -15,8 +15,8 @@ export type ServiceRow = {
   waitingOn: string[]
   tasks: PlanTask[]
   done: number
-  /** Task numbers the ledger marks complete (all tasks once the plan is completed). */
-  doneTasks: number[]
+  /** Task ids the ledger marks complete (all tasks once the plan is completed). */
+  doneTasks: string[]
   total: number
   isDone: boolean
   /** null = git unavailable */
