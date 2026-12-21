@@ -59,11 +59,12 @@ application = ProtocolTypeRouter({
 ### Running the ASGI Server
 
 ```bash
+# <runner>: uv run (uv.lock) | poetry run (poetry.lock) | none
 # development
-daphne -b 0.0.0.0 -p 8000 proj.asgi:application
+<runner> daphne -b 0.0.0.0 -p 8000 proj.asgi:application
 
 # or with uvicorn
-uvicorn proj.asgi:application --host 0.0.0.0 --port 8000 --reload
+<runner> uvicorn proj.asgi:application --host 0.0.0.0 --port 8000 --reload
 
 # production: use daphne behind nginx/caddy
 ```
@@ -521,8 +522,8 @@ class PresenceConsumer(JsonWebsocketConsumer):
 
 ### pytest-asyncio 1.x Setup
 
-pytest-asyncio 1.0 removed the loop fixture that older suites overrode to widen the loop
-scope; do not define one. Set the default loop scope for async fixtures (unset, it warns),
+pytest-asyncio 1.0 removed the `event_loop` fixture that older suites overrode to widen
+the loop scope; do not define one. Set the default loop scope for async fixtures (unset, it warns),
 and pick a wider loop per test or fixture with `loop_scope`:
 
 ```toml

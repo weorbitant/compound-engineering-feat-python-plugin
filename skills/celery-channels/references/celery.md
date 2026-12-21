@@ -35,6 +35,14 @@ celery_app.conf.update(
 )
 ```
 
+```python
+# proj/__init__.py: import the app wherever proj is imported, or @shared_task tasks
+# called from the API process bind to Celery's default app (amqp://localhost)
+from .celery_app import celery_app
+
+__all__ = ["celery_app"]
+```
+
 ```bash
 <runner> celery -A proj.celery_app:celery_app worker -l INFO
 ```
@@ -145,9 +153,9 @@ Create reusable base classes for cross-cutting concerns. In Django projects inhe
 `celery.contrib.django.task.DjangoTask` instead of `Task` to keep `delay_on_commit()`:
 
 ```python
-from celery import Task
+from celery.contrib.django.task import DjangoTask
 
-class DatabaseTask(Task):
+class DatabaseTask(DjangoTask):
     """Base task that ensures database connections are properly closed."""
 
     def after_return(self, status, retval, task_id, args, kwargs, einfo):
@@ -155,7 +163,7 @@ class DatabaseTask(Task):
         connection.close()
 
 
-class LoggedTask(Task):
+class LoggedTask(DjangoTask):
     """Base task with structured logging on lifecycle events."""
 
     def on_success(self, retval, task_id, args, kwargs):
@@ -608,6 +616,8 @@ def celery_eager(settings):
 Plain Python or FastAPI: set the same options on the app.
 
 ```python
+from proj.celery_app import celery_app  # the configured app, not Celery's default
+
 @pytest.fixture(autouse=True)
 def celery_eager():
     celery_app.conf.update(task_always_eager=True, task_eager_propagates=True)

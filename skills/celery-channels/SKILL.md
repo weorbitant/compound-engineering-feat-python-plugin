@@ -66,6 +66,14 @@ celery_app = Celery(
 ```
 
 ```python
+# proj/__init__.py: import the app wherever proj is imported, or @shared_task tasks
+# called from the API process bind to Celery's default app (amqp://localhost)
+from .celery_app import celery_app
+
+__all__ = ["celery_app"]
+```
+
+```python
 # proj/tasks.py
 from celery import shared_task
 
