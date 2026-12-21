@@ -4,7 +4,7 @@ description: Resolve all PR comments using parallel processing. Use when address
 model: sonnet
 argument-hint: "[optional: PR number or current PR]"
 disable-model-invocation: true
-allowed-tools: Bash(gh *), Bash(git *), Read
+allowed-tools: Bash(gh *), Bash(git *), Bash(bash *), Read
 ---
 
 # Resolve PR Comments in Parallel
@@ -38,7 +38,7 @@ gh api repos/{owner}/{repo}/pulls/PR_NUMBER/comments
 
 ### 2. Plan
 
-Create a TodoWrite list of all unresolved items grouped by type:
+Create a task list (TaskCreate/TaskUpdate) of all unresolved items grouped by type:
 - Code changes requested
 - Questions to answer
 - Style/convention fixes
@@ -50,11 +50,11 @@ Spawn a `pr-comment-resolver` agent for each unresolved item in parallel.
 
 If there are 3 comments, spawn 3 agents:
 
-1. Task pr-comment-resolver(comment1)
-2. Task pr-comment-resolver(comment2)
-3. Task pr-comment-resolver(comment3)
+1. Agent `py-micro-superpowers:pr-comment-resolver` (comment1)
+2. Agent `py-micro-superpowers:pr-comment-resolver` (comment2)
+3. Agent `py-micro-superpowers:pr-comment-resolver` (comment3)
 
-Always run all in parallel subagents/Tasks for each Todo item.
+Always run all in parallel subagents for each item. Include the `<focus_context>` block (from the `microservice-focus` skill) in each prompt. Each resolver subagent applies `superpowers:receiving-code-review` before changing any code.
 
 ### 4. Commit & Resolve
 
@@ -65,7 +65,7 @@ Always run all in parallel subagents/Tasks for each Todo item.
 bash ${CLAUDE_PLUGIN_ROOT}/skills/resolve-pr-parallel/scripts/resolve-pr-thread THREAD_ID
 ```
 
-- Push to remote
+- Ask the user before running `git push`, then push to remote. In pipeline mode (`--services` or `--non-interactive` in arguments), never ask: skip the push and report the branch as unpushed.
 
 ### 5. Verify
 
@@ -85,6 +85,6 @@ Should return an empty array `[]`. If threads remain, repeat from step 1.
 ## Success Criteria
 
 - All unresolved review threads addressed
-- Changes committed and pushed
+- Changes committed (and pushed once the user approved)
 - Threads resolved via GraphQL (marked as resolved on GitHub)
 - Empty result from get-pr-comments on verify

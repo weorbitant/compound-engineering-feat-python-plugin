@@ -192,7 +192,7 @@ Plugin agents are addressed flat as `py-micro-superpowers:<agent-name>` (no subf
 
 **Step 3: Launch the relevant agents in parallel**
 
-Match agents to the plan's Tech Stack and task content (e.g. `fastapi-reviewer` for FastAPI tasks, `migration-reviewer` for schema changes; the cross-cutting `architecture-strategist`, `security-sentinel`, `performance-oracle` and `code-simplicity-reviewer` usually apply). Launch all selected agents in a SINGLE message with multiple Task tool calls:
+Match agents to the plan's Tech Stack and task content (e.g. `fastapi-reviewer` for FastAPI tasks, `migration-reviewer` for schema changes; the cross-cutting `architecture-strategist`, `security-sentinel`, `performance-oracle` and `code-simplicity-reviewer` usually apply). Launch all selected agents in a SINGLE message with multiple Agent tool calls:
 
 ```
 Task py-micro-superpowers:[agent-name]: "Review this plan using your expertise. Apply all your checks and patterns. Plan content: [full plan content]

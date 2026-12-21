@@ -96,6 +96,6 @@ More in [references/workflows.md](./references/workflows.md).
 
 - **File-todos (this skill):** markdown files in `todos/`, project tracking, used by humans and agents.
 - **Application Todo model:** database model (Django/SQLAlchemy), user-facing app feature, ORM CRUD.
-- **TodoWrite tool:** in-memory, single conversation, not persisted.
+- **Task list tool:** in-memory, single conversation, not persisted.
 
 Don't confuse them.

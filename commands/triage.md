@@ -3,10 +3,10 @@ name: triage
 description: Triage and categorize findings for the CLI todo system
 argument-hint: "[findings list or source type]"
 disable-model-invocation: true
+model: haiku
 ---
 
-- First set the /model to Haiku
-- Then read all pending todos in the todos/ directory
+Read all pending todos in the todos/ directory
 
 Present all findings, decisions, or issues here one by one for triage. The goal is to go through each item and decide whether to add it to the CLI todo system.
 
@@ -149,8 +149,8 @@ Do you want to add this to the todo list?
 
 **When user says "next":**
 
-- **Delete the todo file** - Remove it from todos/ directory since it's not relevant
-- Skip to the next item
+- **Leave the todo file in place** - do not rename, edit, or delete it
+- Move on to the next item
 - Track skipped items for summary
 
 **When user says "custom":**
@@ -163,8 +163,7 @@ Do you want to add this to the todo list?
 ### Step 3: Continue Until All Processed
 
 - Process all items one by one
-- Track using TodoWrite for visibility
-- Don't wait for approval between items - keep moving
+- Track progress with the task list for visibility
 
 ### Step 4: Final Summary
 
@@ -180,17 +179,16 @@ After all items processed:
 - `042-ready-p1-transaction-boundaries.md` - Transaction boundary issue
 - `043-ready-p2-cache-optimization.md` - Cache performance improvement ...
 
-### Skipped Items (Deleted):
+### Skipped Items (left in place):
 
-- Item #5: [reason] - Removed from todos/
-- Item #12: [reason] - Removed from todos/
+- Item #5: [reason] - File unchanged in todos/
+- Item #12: [reason] - File unchanged in todos/
 
 ### Summary of Changes Made:
 
 During triage, the following status updates occurred:
 
 - **Pending → Ready:** Filenames and frontmatter updated to reflect approved status
-- **Deleted:** Todo files for skipped findings removed from todos/ directory
 - Each approved file now has `status: ready` in YAML frontmatter
 
 ### Next Steps:
@@ -199,10 +197,8 @@ During triage, the following status updates occurred:
    ```bash
    ls todos/*-ready-*.md
    ```
-````
 
 2. Start work on approved items:
-
    ```bash
    /resolve_todo_parallel  # Work on multiple approved items efficiently
    ```
@@ -212,8 +208,7 @@ During triage, the following status updates occurred:
 4. As you work, update todo status:
    - Ready → In Progress (in your local context as you work)
    - In Progress → Complete (rename file: ready → complete, update frontmatter)
-
-```
+````
 
 ## Example Response Format
 
@@ -272,9 +267,8 @@ Do you want to add this to the todo list?
 4. Confirm: "✅ Approved: `{filename}` (Issue #{issue_id}) - Status: **ready**"
 
 **When "next" is selected:**
-1. Delete the todo file from todos/ directory
+1. Leave the todo file in todos/ untouched
 2. Skip to next item
-3. No file remains in the system
 
 ### Progress Tracking
 
@@ -298,7 +292,6 @@ Progress: 3/10 completed | Estimated time: ~2 minutes remaining
 - ❌ Do NOT implement fixes or write code
 - ❌ Do NOT add detailed implementation details
 - ❌ That's for /resolve_todo_parallel phase
-```
 
 When done give these options
 

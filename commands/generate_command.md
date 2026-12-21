@@ -18,12 +18,12 @@ Create a new slash command in `.claude/commands/` for the requested task.
 **File Operations:**
 - Read, Edit, Write - modify files precisely
 - Glob, Grep - search codebase
-- MultiEdit - atomic multi-part changes
+- Edit - precise changes (use multiple Edit calls for multi-part changes)
 
 **Development:**
 - Bash - run commands (git, tests, linters)
-- Task - launch specialized agents for complex tasks
-- TodoWrite - track progress with todo lists
+- Agent - launch specialized agents for complex tasks
+- Task list (TaskCreate/TaskUpdate) - track progress
 
 **Web & APIs:**
 - WebFetch, WebSearch - research documentation

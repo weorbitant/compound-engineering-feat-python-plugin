@@ -199,6 +199,11 @@ for f in agents/review/*.md agents/research/*.md; do
   esac
 done
 
+# 15. Stale tool names / agent refs must not appear in commands, agents, skills
+stale=$(grep -rnE 'TodoWrite|MultiEdit|Task tool|py-micro-superpowers:research:' commands agents skills || true)
+[ -z "$stale" ] || err "stale tool names or agent refs (use Agent, Edit, task list, py-micro-superpowers:<agent>):
+$stale"
+
 if [ "$fail" -ne 0 ]; then
   echo; echo "Validation FAILED." >&2; exit 1
 fi
