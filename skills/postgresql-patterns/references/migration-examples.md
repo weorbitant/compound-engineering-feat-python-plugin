@@ -123,6 +123,9 @@ ALTER TABLE orders DROP CONSTRAINT orders_region_not_null;  -- now redundant
 Keep the CHECK until `SET NOT NULL` has run: dropping it in the same `ALTER TABLE` brings
 the scan back.
 
+PostgreSQL 18+ shortcut, no helper CHECK: `ALTER TABLE orders ADD CONSTRAINT orders_region_not_null NOT NULL region NOT VALID;`,
+then `ALTER TABLE orders VALIDATE CONSTRAINT orders_region_not_null;` in a later migration.
+
 ### Fail fast instead of queueing
 
 A DDL statement waiting for its lock blocks every query queued behind it. Set a lock
@@ -136,7 +139,8 @@ SET lock_timeout = '5s';        -- session level, for non-atomic / autocommit mi
 Django: put `migrations.RunSQL("SET LOCAL lock_timeout = '5s'", migrations.RunSQL.noop)`
 first in `operations` (PostgreSQL migrations are atomic by default). Alembic: call
 `op.execute("SET LOCAL lock_timeout = '5s'")` at the top of `upgrade()`; inside
-`autocommit_block()` use the session-level `SET`.
+`autocommit_block()` use the session-level `SET`, which persists on the connection: end the
+block with `op.execute("RESET lock_timeout")`.
 
 ### Column defaults
 

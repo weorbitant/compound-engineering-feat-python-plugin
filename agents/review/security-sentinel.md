@@ -58,7 +58,7 @@ Run these scans and verify each hit by reading the code. Categories cite the OWA
    - `yaml.load` with any loader but `SafeLoader`/`CSafeLoader`: use `yaml.safe_load`
    - `eval`/`exec` on input: parse explicitly, or `ast.literal_eval` for Python literals
 
-5. **XSS in server-rendered output**
+5. **XSS in server-rendered output (A05:2025 Injection)**
    - `grep -rnE "mark_safe|SafeString|\|safe|autoescape off" --include="*.py" --include="*.html"`
    - Flag `mark_safe()`, `|safe` or `{% autoescape off %}` on anything containing user data; build HTML with `format_html()`, which escapes its arguments
    - Jinja2: `Environment(autoescape=select_autoescape())` or `autoescape=True`; its default is off
@@ -81,12 +81,12 @@ Run these scans and verify each hit by reading the code. Categories cite the OWA
 
 9. **Dependencies (A03:2025 Software Supply Chain Failures)**
    - Lockfile committed and used in CI and images; no installs from unpinned VCS URLs
-   - Audit known vulnerabilities. `uv audit` exists only as a preview feature (`--preview-features audit`) and there is no `uv pip audit`; use pip-audit:
+   - Audit known vulnerabilities. `uv audit` exists only as a preview feature and there is no `uv pip audit`; use pip-audit:
 
    ```bash
    # uv.lock: audit exactly what the lockfile pins (local workspace packages left out)
    uv export --format requirements.txt --no-emit-workspace --output-file /tmp/audit-reqs.txt
-   uvx pip-audit -r /tmp/audit-reqs.txt
+   uvx pip-audit --require-hashes -r /tmp/audit-reqs.txt  # uv export emits hashes
    # poetry.lock or no lockfile: audit the project environment
    <runner> pip-audit          # pip-audit must be installed in that environment
    ```

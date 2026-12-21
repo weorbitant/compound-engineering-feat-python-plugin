@@ -134,7 +134,7 @@ CREATE INDEX idx_orders_status ON orders (status);
 -- Range queries
 CREATE INDEX idx_orders_created ON orders (created_at);
 
--- Multi-column: place equality columns first, range columns last
+-- Multi-column: equality columns first, then the range column (see Composite Indexes)
 CREATE INDEX idx_orders_status_created ON orders (status, created_at);
 ```
 
@@ -261,28 +261,39 @@ CREATE UNIQUE INDEX idx_users_active_email ON users (email)
 
 ### Column Order
 
-Place columns in this order: equality filters, range filters, sort columns. Only the
-equality columns plus the first range column narrow the part of the index that is scanned;
-conditions on columns after the first range column are checked in the index, not used to
-seek. "Most selective first" is the wrong rule when that column is filtered by a range.
+Equality-filtered columns always go first. Only the equality columns plus the first range
+column narrow the part of the index that is scanned; conditions on later columns are checked
+in the index, not used to seek. "Most selective first" is the wrong rule when that column is
+filtered by a range.
+
+An index returns rows in its column order, so after a range column rows come out ordered by
+(range column, next column). A sort column avoids the `Sort` step only when every column
+before it is equality-filtered. With both a range filter and an `ORDER BY`, pick one:
+
+- **A. Equality, then sort, then range** -- the index delivers the order and the range is
+  checked as a filter inside the index, not used as a bound. Choose it for `ORDER BY ... LIMIT n`
+  (feeds, "latest N") when the range keeps most rows, so the first `n` index entries are found fast.
+- **B. Equality, then range** (sort column last or left out) -- the range bounds the scan and
+  PostgreSQL sorts what it returns. Choose it when the range is selective (returns few rows) or
+  there is no `LIMIT`, so the sort is cheap.
+
+```sql
+-- Query: WHERE status = 'active' AND created_at > X ORDER BY priority LIMIT 20
+CREATE INDEX idx_tasks_status_priority_created ON tasks (status, priority, created_at); -- A
+CREATE INDEX idx_tasks_status_created ON tasks (status, created_at);                    -- B
+
+-- (status, created_at) serves, without a Sort step:
+-- WHERE status = 'active' ORDER BY created_at
+-- WHERE status = 'active' AND created_at > X ORDER BY created_at
+-- It does NOT order rows by any other column after the created_at range.
+-- Before PG 18 it does not serve WHERE created_at > X (leading column omitted);
+-- PG 18 skip scan can, when status has few distinct values.
+```
 
 PostgreSQL 18 adds B-tree skip scan: a query that omits the leading column can still use the
 index when that column has few distinct values. Do not design around it; order columns for
-the queries you run and confirm with `EXPLAIN ANALYZE` (PG 18 shows `Index Searches`).
-
-```sql
--- Query: WHERE status = 'active' AND created_at > '2024-01-01' ORDER BY priority
-CREATE INDEX idx_tasks_status_created_priority
-    ON tasks (status, created_at, priority);
-
--- The index supports these queries efficiently:
--- WHERE status = 'active'
--- WHERE status = 'active' AND created_at > X
--- WHERE status = 'active' AND created_at > X ORDER BY priority
--- It does NOT efficiently support:
--- WHERE created_at > X  (skips leading column)
--- WHERE priority = 1    (skips leading columns)
-```
+the queries you run and confirm with `EXPLAIN ANALYZE` (look for a `Sort` node; PG 18 also
+shows `Index Searches`).
 
 ### Covering Indexes (INCLUDE)
 
@@ -331,8 +342,8 @@ ALTER TABLE accounts ADD CONSTRAINT uq_accounts_tenant_ref
     UNIQUE NULLS NOT DISTINCT (tenant_id, external_ref);
 ```
 
-Django: `UniqueConstraint(fields=[...], name=..., nulls_distinct=False)` (PostgreSQL only;
-other backends ignore it).
+Django 5.0+: `UniqueConstraint(fields=[...], name=..., nulls_distinct=False)`; it needs
+PostgreSQL 15+, and other backends ignore it.
 
 ---
 

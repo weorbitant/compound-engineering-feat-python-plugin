@@ -459,15 +459,16 @@ def test_no_pending_migrations() -> None:
 ```bash
 #!/bin/bash
 set -e
+# poetry.lock project: poetry run alembic ... / poetry run uvicorn ...
 
 echo "Running database migrations..."
-<runner> alembic upgrade head
+uv run alembic upgrade head
 
 echo "Verifying migration state..."
-<runner> alembic current
+uv run alembic current
 
 echo "Starting application..."
-<runner> uvicorn app.main:app --host 0.0.0.0 --port 8000
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 ### GitHub Actions Example
@@ -477,11 +478,12 @@ echo "Starting application..."
   env:
     DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost/test_db
   run: |
-    <runner> alembic upgrade head
+    # poetry.lock project: poetry run alembic upgrade head
+    uv run alembic upgrade head
 
 - name: Check for pending migrations
   run: |
-    <runner> alembic check
+    uv run alembic check
 ```
 
 ## Zero-Downtime Migration Strategies
