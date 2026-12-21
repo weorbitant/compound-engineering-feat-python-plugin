@@ -15,7 +15,7 @@ If the prompt contains a `<focus_context>` block, review only the listed service
 Context: The user has implemented new DRF serializers and viewsets for a resource.
 user: "I've added the serializers and viewsets for the new products API"
 assistant: "I'll use the django-drf-reviewer agent to review your serializer design, viewset queryset optimization, and permission configuration."
-<commentary>New DRF endpoints need review for N+1 queries in serializers, proper permission scoping, and pagination setup. The django-drf-reviewer covers all of these.</commentary>
+<commentary>New DRF endpoints need review for serializer design, proper permission scoping, and pagination setup. The django-drf-reviewer covers all of these.</commentary>
 </example>
 <example>
 Context: The user has added nested serializers with write support.
@@ -68,34 +68,15 @@ class OrderSerializer(serializers.ModelSerializer):
 
 ## 2. ViewSet Queryset Optimization
 
-Check that viewsets avoid N+1 queries and use proper queryset methods.
+Check that viewsets build their querysets in the right place.
 
-- Override `get_queryset()` with `select_related()` for ForeignKey/OneToOne and `prefetch_related()` for ManyToMany/reverse FK
-- Never rely on serializer-level queries for related data -- optimize at the viewset level
+N+1 and indexes: owned by postgresql-reviewer.
 - Use `only()` or `defer()` when serializing a subset of fields on large models
 - Filter querysets in `get_queryset()`, not in `list()` or `retrieve()`
 - Use `annotate()` for computed fields instead of Python-level computation in serializers
 
-- :red_circle: FAIL:
-```python
-class OrderViewSet(viewsets.ModelViewSet):
-    queryset = Order.objects.all()  # no select_related, causes N+1 on customer, items
-    serializer_class = OrderSerializer
-```
-
-- :white_check_mark: PASS:
-```python
-class OrderViewSet(viewsets.ModelViewSet):
-    serializer_class = OrderSerializer
-
-    def get_queryset(self):
-        return (
-            Order.objects
-            .select_related("customer")
-            .prefetch_related("items")
-            .filter(is_deleted=False)
-        )
-```
+- :red_circle: FAIL: Filtering inside `list()`/`retrieve()`, or Python-level computation in serializers that `annotate()` could do
+- :white_check_mark: PASS: `get_queryset()` returns the filtered, annotated queryset the serializer needs
 
 ## 3. Permission Classes
 

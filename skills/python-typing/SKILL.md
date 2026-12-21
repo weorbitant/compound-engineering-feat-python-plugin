@@ -117,6 +117,8 @@ For comprehensive coverage of each topic area, consult:
 - [pydantic-patterns.md](./references/pydantic-patterns.md) -- Complete Pydantic v2 patterns
   including validators, custom types, BaseSettings, discriminated unions, generic models, and
   framework integration
+- [review-examples.md](./references/review-examples.md) -- FAIL/PASS pairs for semantic typing
+  and Pydantic review checks (annotation completeness, Protocols, generics, TypedDict, `Any`)
 
 ## When to Consult References
 

@@ -42,27 +42,26 @@ Evaluate model definitions for proper field selection, constraints, and organiza
 - Every model must define `__str__` returning a meaningful representation
 - Use appropriate field types (`CharField` vs `TextField`, `DecimalField` vs `FloatField` for money)
 - Define `Meta` class with `ordering`, `verbose_name`, `verbose_name_plural`, and `constraints` where applicable
-- Add database indexes on fields used in `filter()`, `order_by()`, or `JOIN` operations
+- N+1 and indexes: owned by postgresql-reviewer.
 - Use `UniqueConstraint` and `CheckConstraint` instead of relying solely on application-level validation
 - Define custom managers and querysets for reusable query logic
 - Place business logic in model methods, not in views
 
-- :red_circle: FAIL: Model without `__str__`, missing indexes on filtered fields, business logic in views
-- :white_check_mark: PASS: `__str__` defined, `Meta.indexes` for query patterns, manager methods for complex queries
+- :red_circle: FAIL: Model without `__str__`, `FloatField` for money, business logic in views
+- :white_check_mark: PASS: `__str__` defined, `Meta.constraints` for invariants, manager methods for complex queries
 
 ```python
 # FAIL
 class Invoice(models.Model):
     amount = models.FloatField()  # FloatField for money
-    # no __str__, no indexes, no constraints
+    # no __str__, no constraints
 
 # PASS
 class Invoice(models.Model):
     amount = models.DecimalField(max_digits=10, decimal_places=2)
-    status = models.CharField(max_length=20, choices=Status.choices, db_index=True)
+    status = models.CharField(max_length=20, choices=Status.choices)
 
     class Meta:
-        indexes = [models.Index(fields=["created_at", "status"])]
         constraints = [
             models.CheckConstraint(check=models.Q(amount__gte=0), name="positive_amount"),
         ]
@@ -117,12 +116,11 @@ Review admin registrations for usability and security.
 
 - Register all user-facing models in admin with at minimum `list_display`, `list_filter`, `search_fields`
 - Use `readonly_fields` for computed or sensitive fields
-- Override `get_queryset()` to add `select_related`/`prefetch_related` for performance
 - Restrict admin actions on sensitive models with custom permissions
 - Use `@admin.display` decorator for computed display columns
 
-- :red_circle: FAIL: Bare `admin.site.register(Model)` with no customization, N+1 queries in admin list
-- :white_check_mark: PASS: `ModelAdmin` with `list_display`, optimized `get_queryset`, `search_fields`
+- :red_circle: FAIL: Bare `admin.site.register(Model)` with no customization
+- :white_check_mark: PASS: `ModelAdmin` with `list_display`, `list_filter`, `search_fields`
 
 ## 6. Signals
 

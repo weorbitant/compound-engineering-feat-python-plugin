@@ -57,7 +57,13 @@ When reviewing database-related code, systematically evaluate each of these area
   - :red_circle: FAIL: Iterating over queryset and accessing related objects without `select_related`/`prefetch_related`
   - :white_check_mark: PASS: `Order.objects.select_related("customer").prefetch_related("items")`
 - For SQLAlchemy: Check for missing `joinedload`, `subqueryload`, or `selectinload`
+  - Every relationship declares an explicit loading strategy (`lazy="selectin"`, `lazy="joined"`, etc.)
+  - Collection relationships use `selectinload()`, scalar relationships use `joinedload()`
+  - `load_only()` when only a subset of columns is needed
+  - Flag `lazy="raise"` relationships that are accessed without explicit eager loading
 - Verify that serializers/views do not trigger lazy loads in loops
+- Django REST Framework: optimize in the viewset's `get_queryset()` (`select_related()` for ForeignKey/OneToOne, `prefetch_related()` for ManyToMany/reverse FK), never rely on serializer-level queries for related data
+- Django admin: `list_display` columns that traverse relations need `list_select_related` or a `get_queryset()` override
 - Check API endpoints that return nested data -- each nesting level is an N+1 risk
 - Use `django-debug-toolbar` or `EXPLAIN ANALYZE` to verify query counts
 

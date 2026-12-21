@@ -119,17 +119,17 @@ Reviewers work from baked-in checklists with PASS/FAIL code examples, backed by 
 
 | Agent | Model | Focus |
 |-------|-------|-------|
-| `python-quality-reviewer` | sonnet | PEP 8 style, modern syntax, type annotations, Pydantic v2 |
+| `python-quality-reviewer` | sonnet | Semantic typing, Pydantic v2, error handling, readability (mechanical style left to ruff) |
 | `django-reviewer` | sonnet | Models, views, URLs, admin, signals, middleware, Ninja |
 | `django-drf-reviewer` | sonnet | DRF serializers, viewsets, permissions, pagination |
 | `django-celery-reviewer` | sonnet | Task design, idempotency, retry strategy, queue routing |
 | `fastapi-reviewer` | sonnet | Routes, DI, async correctness, OpenAPI + SQLAlchemy data layer |
 | `pytest-reviewer` | sonnet | Fixtures, isolation, assertions, mocking, async |
-| `postgresql-reviewer` | sonnet | Query optimization, indexing, constraints, transactions, connection pooling |
+| `postgresql-reviewer` | sonnet | N+1 queries, indexing, query optimization, constraints, transactions, connection pooling |
 | `postgis-reviewer` | sonnet | SRID consistency, spatial indexing, GeoDjango |
 | `migration-reviewer` | opus | Migration safety, backfills, schema drift, deploy Go/No-Go and service order (Django + Alembic) |
 | `architecture-strategist` | opus | Architectural integrity, patterns, anti-patterns, duplication |
-| `performance-oracle` | opus | Algorithmic complexity, queries, async runtime, memory |
+| `performance-oracle` | opus | Algorithmic complexity, async runtime, memory, caching |
 | `security-sentinel` | opus | Security audits, PII handling, OWASP compliance |
 | `code-simplicity-reviewer` | sonnet | Final pass for simplicity and minimalism |
 
