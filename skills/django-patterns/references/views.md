@@ -464,7 +464,7 @@ else:
 Run locally with:
 
 ```bash
-# <runner>: uv run (uv.lock) | poetry run (poetry.lock) | none
+# <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
 ENVIRONMENT=local <runner> python src/manage.py runserver 0.0.0.0:8000
 ```
 </settings_organization>

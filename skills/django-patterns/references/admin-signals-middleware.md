@@ -477,7 +477,7 @@ class Command(BaseCommand):
 ### Running Commands
 
 ```bash
-# <runner>: uv run (uv.lock) | poetry run (poetry.lock) | none
+# <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
 <runner> python src/manage.py purge_stale_orders --days=60
 <runner> python src/manage.py purge_stale_orders --dry-run
 ```

@@ -60,8 +60,9 @@ while read -r py; do
 done < <(find skills -path '*/scripts/*.py' -not -path '*__pycache__*')
 
 # 6. Stale references that must never reappear
-# The first name is assembled at runtime so the guard itself never contains it.
-stale="$(printf '%s%s' 'hola' 'fly')|orchestrating-swarms|learnings-researcher|kieran-claude|compound-engineering-feat-python-plugin|BaronVonSario/compound-engineering-feat-python"
+# Some names are assembled at runtime so the guards (here and check 19) never match this file.
+ce="$(printf '%s%s' 'compound' '-engineering')"
+stale="$(printf '%s%s' 'hola' 'fly')|orchestrating-swarms|learnings-researcher|kieran-claude|${ce}-feat-python-plugin|BaronVonSario/${ce}-feat-python"
 if grep -rIinE "$stale" --include='*.md' --include='*.sh' --include='*.py' --include='*.json' \
     agents commands skills scripts examples .claude-plugin CLAUDE.md README.md 2>/dev/null | grep -v 'scripts/validate.sh'; then
   err "stale references found (see above)"
@@ -304,10 +305,12 @@ hard=$(grep -rnE '(~|\$HOME|\$\{HOME\}|"\$HOME")/\.claude' commands agents skill
 [ -z "$hard" ] || err "hardcoded config dir (use \${CLAUDE_CONFIG_DIR:-\$HOME/.claude}):
 $hard"
 
-# 18. Skill conventions: description starts with "Use when", no model: key
+# 18. Skill conventions: description starts with "Use when", is <= 1024 chars, no model: key
 for md in skills/*/SKILL.md; do
   [ -f "$md" ] || continue
-  python3 - "$md" <<'PY' || err "$md: description must start with 'Use when' and frontmatter must not set model:"
+  while read -r problem; do
+    [ -n "$problem" ] && err "$md: $problem"
+  done < <(python3 - "$md" <<'PY'
 import re, sys
 t = open(sys.argv[1]).read()
 m = re.match(r"---\n(.*?)\n---", t, re.S)
@@ -326,10 +329,74 @@ for i, l in enumerate(lines):
         else:
             val = rest.strip("\"'")
         break
-has_model = any(l.startswith("model:") for l in lines)
-sys.exit(0 if val.startswith("Use when") and not has_model else 1)
+if not val.startswith("Use when"):
+    print("description must start with 'Use when'")
+if len(val) > 1024:
+    print(f"description is {len(val)} characters (limit 1024)")
+if any(l.startswith("model:") for l in lines):
+    print("frontmatter must not set model:")
 PY
+)
 done
+
+# 19. Leftovers: the whole-word fixed list below (JS file extension, the TS language, Apple's
+#     language, the Ruby framework, the upstream project's name), plus every old name in the
+#     left column of skills/setup/references/legacy-names.md (parsed, so the guard follows the
+#     table). Removed/renamed names may live only in that table, CHANGELOG.md and docs/
+#     (neither is scanned). mods/ is not scanned: TS is legitimate there.
+#     The fixed words are assembled at runtime so this file never matches itself.
+python3 - <<'PY' || err "leftover names found (see above)"
+import hashlib, os, re, sys
+LEGACY = "skills/setup/references/legacy-names.md"
+# README fork-credit line (names the upstream project and its URL), exempt by exact content.
+EXEMPT_LINES = {("README.md", "b55842bbe8723a54af7132503b4c7aaec948d4be24a35ea915f5739e70a1162a")}
+fixed = ["type" + "script", "sw" + "ift", "ra" + "ils", "compound" + "-engineering"]
+js_ext = r"\." + "j" + "s"  # no leading \b: also catches the bare extension
+old = []
+in_table = False
+for line in open(LEGACY, encoding="utf-8"):
+    if not line.lstrip().startswith("|"):
+        if in_table:
+            break
+        continue
+    in_table = True
+    first = line.strip().strip("|").split("|")[0].strip()
+    if first.lower() == "old name" or set(first) <= set("-: "):
+        continue
+    old += [n.strip().strip("`") for n in first.split(",") if n.strip()]
+if not old:
+    sys.exit(print(f"  {LEGACY}: no old names parsed from the table", file=sys.stderr) or 1)
+# Fixed words use plain \b, so "guardrails" passes; the trailing \b lets ".json" pass. Legacy
+# names treat '-', '_' and '.' as part of the name, so an old name does not match inside a
+# longer one (old-name-suffix).
+pat = re.compile(r"\b(?:" + "|".join(fixed) + r")\b|" + js_ext + r"\b"
+                 + r"|(?<![\w.-])(?:" + "|".join(re.escape(n) for n in old) + r")(?![\w-]|\.\w)", re.I)
+roots = ["commands", "agents", "skills", "scripts", "examples", "README.md", "CLAUDE.md"]
+paths = []
+for r in roots:
+    if os.path.isfile(r):
+        paths.append(r)
+    for d, dirs, files in os.walk(r):
+        dirs[:] = sorted(x for x in dirs if x not in ("node_modules", "__pycache__") and not x.startswith("."))
+        paths += [os.path.join(d, f) for f in sorted(files)]
+bad = False
+for p in paths:
+    if p == LEGACY:
+        continue
+    try:
+        text = open(p, encoding="utf-8").read()
+    except (UnicodeDecodeError, OSError):
+        continue
+    for n, line in enumerate(text.splitlines(), 1):
+        m = pat.search(line)
+        if not m:
+            continue
+        if (p, hashlib.sha256(line.strip().encode()).hexdigest()) in EXEMPT_LINES:
+            continue
+        bad = True
+        print(f"  {p}:{n}: '{m.group(0)}': {line.strip()[:120]}", file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
 
 if [ "$fail" -ne 0 ]; then
   echo; echo "Validation FAILED." >&2; exit 1

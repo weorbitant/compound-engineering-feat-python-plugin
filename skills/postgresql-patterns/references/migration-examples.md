@@ -4,8 +4,9 @@ Worked examples for reviewing Django migrations and Alembic revisions against Po
 reversibility, lock impact, zero-downtime changes, backfills, drift, and the deploy runbook
 behind a Go/No-Go call. The `migration-reviewer` agent's checklist points here.
 
-Commands use `<runner>`: `uv run` if `uv.lock` exists, `poetry run` if `poetry.lock` exists
-or `pyproject.toml` has `[tool.poetry]`, and nothing otherwise.
+Commands use `<runner>`: `uv run` or `poetry run`, picked from the nearest `uv.lock` / `poetry.lock` (or `[tool.poetry]`) walking up from the service
+directory; uv workspace members share the root `uv.lock`.
+Nothing otherwise.
 
 ---
 
@@ -255,7 +256,7 @@ SELECT DISTINCT legacy_column FROM orders WHERE new_column = '<expected_value>';
 git diff main --name-only -- '*/migrations/*.py'
 git diff main --name-only -- 'alembic/versions/*.py'
 
-# Chain checks; <runner>: uv run (uv.lock) | poetry run (poetry.lock or [tool.poetry]) | none
+# Chain checks; <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
 <runner> python manage.py showmigrations --plan
 <runner> alembic heads      # expect one head
 <runner> alembic history

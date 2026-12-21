@@ -18,7 +18,7 @@ sudo apt-get install gdal-bin libgdal-dev libgeos-dev libproj-dev
 # macOS
 brew install gdal geos proj
 
-# Verify installation; <runner>: uv run (uv.lock) | poetry run (poetry.lock or [tool.poetry]) | none
+# Verify installation; <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
 <runner> python -c "from django.contrib.gis import gdal; print(gdal.GDAL_VERSION)"
 <runner> python -c "from django.contrib.gis import geos; print(geos.geos_version())"
 ```

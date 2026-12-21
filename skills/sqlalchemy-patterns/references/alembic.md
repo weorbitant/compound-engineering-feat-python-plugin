@@ -1,7 +1,8 @@
 # Alembic Migration Management
 
-Commands use `<runner>`: `uv run` if `uv.lock` exists, `poetry run` if `poetry.lock` exists
-or `pyproject.toml` has `[tool.poetry]`, and nothing otherwise.
+Commands use `<runner>`: `uv run` or `poetry run`, picked from the nearest `uv.lock` / `poetry.lock` (or `[tool.poetry]`) walking up from the service
+directory; uv workspace members share the root `uv.lock`.
+Nothing otherwise.
 
 ## Setup with Async SQLAlchemy
 

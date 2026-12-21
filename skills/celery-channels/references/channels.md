@@ -59,7 +59,7 @@ application = ProtocolTypeRouter({
 ### Running the ASGI Server
 
 ```bash
-# <runner>: uv run (uv.lock) | poetry run (poetry.lock) | none
+# <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
 # development
 <runner> daphne -b 0.0.0.0 -p 8000 proj.asgi:application
 

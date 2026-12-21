@@ -2,8 +2,9 @@
 
 ## App Configuration
 
-Commands below use `<runner>`: `uv run` if `uv.lock` exists, `poetry run` if
-`poetry.lock` exists or `pyproject.toml` has `[tool.poetry]`, nothing otherwise.
+Commands below use `<runner>`: `uv run` or `poetry run`, picked from the nearest `uv.lock` / `poetry.lock` (or `[tool.poetry]`) walking up from the service
+directory; uv workspace members share the root `uv.lock`.
+Nothing otherwise.
 
 ### Plain Python or FastAPI
 

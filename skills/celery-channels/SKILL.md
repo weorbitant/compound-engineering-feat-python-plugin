@@ -44,8 +44,9 @@ Extends Django beyond HTTP to handle WebSockets, chat protocols, and other async
 
 ## Quick Start
 
-Commands use `<runner>`: `uv run` if `uv.lock` exists, `poetry run` if `poetry.lock`
-exists or `pyproject.toml` has `[tool.poetry]`, nothing otherwise.
+Commands use `<runner>`: `uv run` or `poetry run`, picked from the nearest `uv.lock` / `poetry.lock` (or `[tool.poetry]`) walking up from the service
+directory; uv workspace members share the root `uv.lock`.
+Nothing otherwise.
 
 ### Celery Quick Start (FastAPI or plain Python)
 

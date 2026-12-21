@@ -14,9 +14,10 @@ integration tests over excessive mocking.
 
 - **Plain test functions** -- Never use `TestCase` classes. Write standalone `test_` functions
 - **Fixtures for setup** -- Use fixtures for all test setup; shared fixtures go in `conftest.py`
-- **Run through the project's runner** -- `<runner>` is `uv run` if `uv.lock` exists,
-  `poetry run` if `poetry.lock` exists or `pyproject.toml` has `[tool.poetry]`, and nothing
-  otherwise: `<runner> pytest`
+- **Run through the project's runner** -- `<runner>` is `uv run` or `poetry run`,
+  picked from the nearest `uv.lock` / `poetry.lock` (or `[tool.poetry]`) walking up from the
+  service directory; uv workspace members share the root `uv.lock`. Nothing otherwise:
+  `<runner> pytest`
 - **Company conventions** -- Test code follows [python-style](../python-style/SKILL.md)
 
 ## Running Tests

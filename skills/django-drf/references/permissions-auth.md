@@ -22,7 +22,7 @@ REST_FRAMEWORK = {
 
 ```bash
 # Create token for a user
-# <runner>: uv run (uv.lock) | poetry run (poetry.lock) | none
+# <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
 <runner> python manage.py drf_create_token username
 ```
 

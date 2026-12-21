@@ -553,18 +553,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [2.35.1] - 2026-02-18
+## Upstream (pre-fork)
 
-### Changed
+Entries below are from the upstream Compound Engineering plugin, before the Python fork's
+2.0.0 (2026-02-20). Their version numbers are upstream's own sequence and predate this plugin.
+
+### [2.35.1] - 2026-02-18
+
+#### Changed
 
 - **`/workflows:work` system-wide test check** — Added "System-Wide Test Check" to the task execution loop. Before marking a task done, forces five questions: what callbacks/middleware fire when this runs? Do tests exercise the real chain or just mocked isolation? Can failure leave orphaned state? What other interfaces need the same change? Do error strategies align across layers? Includes skip criteria for leaf-node changes. Also added integration test guidance to the "Test Continuously" section.
 - **`/workflows:plan` system-wide impact templates** — Added "System-Wide Impact" section to MORE and A LOT plan templates (interaction graph, error propagation, state lifecycle, API surface parity, integration test scenarios) as lightweight prompts to flag risks during planning.
 
 ---
 
-## [2.35.0] - 2026-02-17
+### [2.35.0] - 2026-02-17
 
-### Fixed
+#### Fixed
 
 - **`/lfg` and `/slfg` first-run failures** — Made ralph-loop step optional with graceful fallback when `ralph-wiggum` skill is not installed (#154). Added explicit "do not stop" instruction across all steps (#134).
 - **`/workflows:plan` not writing file in pipeline** — Added mandatory "Write Plan File" step with explicit Write tool instructions before Post-Generation Options. The file is now always written to disk before any interactive prompts (#155). Also adds pipeline-mode note to skip AskUserQuestion calls when invoked from LFG/SLFG (#134).
@@ -572,26 +577,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [2.34.0] - 2026-02-14
+### [2.34.0] - 2026-02-14
 
-### Added
+#### Added
 
 - **Gemini CLI target** — New converter target for [Gemini CLI](https://github.com/google-gemini/gemini-cli). Install with `--to gemini` to convert agents to `.gemini/skills/*/SKILL.md`, commands to `.gemini/commands/*.toml` (TOML format with `description` + `prompt`), and MCP servers to `.gemini/settings.json`. Skills pass through unchanged (identical SKILL.md standard). Namespaced commands create directory structure (`workflows:plan` → `commands/workflows/plan.toml`). 29 new tests. (upstream [#190](https://github.com/EveryInc/compound-engineering-plugin/pull/190))
 
 ---
 
-## [2.33.1] - 2026-02-13
+### [2.33.1] - 2026-02-13
 
-### Changed
+#### Changed
 
 - **`/workflows:plan` command** - All plan templates now include `status: active` in YAML frontmatter. Plans are created with `status: active` and marked `status: completed` when work finishes.
 - **`/workflows:work` command** - Phase 4 now updates plan frontmatter from `status: active` to `status: completed` after shipping. Agents can grep for status to distinguish current vs historical plans.
 
 ---
 
-## [2.33.0] - 2026-02-12
+### [2.33.0] - 2026-02-12
 
-### Added
+#### Added
 
 - **`setup` skill** — Interactive configurator for review agents
   - Auto-detects project type (Rails, Python, TypeScript, etc.)
@@ -601,40 +606,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`learnings-researcher` in `/workflows:review`** — Always-run agent that searches `docs/solutions/` for past issues related to the PR
 - **`schema-drift-detector` wired into `/workflows:review`** — Conditional agent for PRs with migrations
 
-### Changed
+#### Changed
 
 - **`/workflows:review`** — Now reads review agents from `compound-engineering.local.md` settings file. Falls back to invoking setup skill if no file exists.
 - **`/workflows:work`** — Review agents now configurable via settings file
 - **`/release-docs` command** — Moved from plugin to local `.claude/commands/` (repo maintenance, not distributed)
 
-### Removed
+#### Removed
 
 - **`/technical_review` command** — Superseded by configurable review agents
 
 ---
 
-## [2.32.0] - 2026-02-11
+### [2.32.0] - 2026-02-11
 
-### Added
+#### Added
 
 - **Factory Droid target** — New converter target for [Factory Droid](https://docs.factory.ai). Install with `--to droid` to output agents, commands, and skills to `~/.factory/`. Includes tool name mapping (Claude → Factory), namespace prefix stripping, Task syntax conversion, and agent reference rewriting. 13 new tests (9 converter + 4 writer). (upstream [#174](https://github.com/EveryInc/compound-engineering-plugin/pull/174))
 
 ---
 
-## [2.31.1] - 2026-02-09
+### [2.31.1] - 2026-02-09
 
-### Changed
+#### Changed
 
 - **`dspy-ruby` skill** — Complete rewrite to DSPy.rb v0.34.3 API: `.call()` / `result.field` patterns, `T::Enum` classes, `DSPy::Tools::Base` / `Toolset`. Added events system, lifecycle callbacks, fiber-local LM context, GEPA optimization, evaluation framework, typed context pattern, BAML/TOON schema formats, storage system, score reporting, RubyLLM adapter. 5 reference files (2 new: toolsets, observability), 3 asset templates rewritten.
 
-## [2.31.0] - 2026-02-08
+### [2.31.0] - 2026-02-08
 
-### Added
+#### Added
 
 - **`document-review` skill** — Brainstorm and plan refinement through structured review ([@Trevin Chow](https://github.com/trevin))
 - **`/sync` command** — Sync Claude Code personal config across machines ([@Terry Li](https://github.com/terryli))
 
-### Changed
+#### Changed
 
 - **Context token optimization (79% reduction)** — Plugin was consuming 316% of the context description budget, causing Claude Code to silently exclude components. Now at 65% with room to grow:
   - All 29 agent descriptions trimmed from ~1,400 to ~180 chars avg (examples moved to agent body)
@@ -643,7 +648,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **git-worktree**: Remove confirmation prompt for worktree creation ([@Sam Xie](https://github.com/samxie))
 - **Prevent subagents from writing intermediary files** in compound workflow ([@Trevin Chow](https://github.com/trevin))
 
-### Fixed
+#### Fixed
 
 - Fix crash when hook entries have no matcher ([@Roberto Mello](https://github.com/robertomello))
 - Fix git-worktree detection where `.git` is a file, not a directory ([@David Alley](https://github.com/davidalley))
@@ -653,9 +658,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [2.30.0] - 2026-02-05
+### [2.30.0] - 2026-02-05
 
-### Added
+#### Added
 
 - **`orchestrating-swarms` skill** - Comprehensive guide to multi-agent orchestration
   - Covers primitives: Agent, Team, Teammate, Leader, Task, Inbox, Message, Backend
@@ -666,15 +671,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Provides complete workflow examples
 - **`/slfg` command** - Swarm-enabled variant of `/lfg` that uses swarm mode for parallel execution
 
-### Changed
+#### Changed
 
 - **`/workflows:work` command** - Added optional Swarm Mode section for parallel execution with coordinated agents
 
 ---
 
-## [2.29.0] - 2026-02-04
+### [2.29.0] - 2026-02-04
 
-### Added
+#### Added
 
 - **`schema-drift-detector` agent** - Detects unrelated schema.rb changes in PRs
   - Compares schema.rb diff against migrations in the PR
@@ -685,26 +690,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [2.28.0] - 2026-01-21
+### [2.28.0] - 2026-01-21
 
-### Added
+#### Added
 
 - **`/workflows:brainstorm` command** - Guided ideation flow to expand options quickly (#101)
 
-### Changed
+#### Changed
 
 - **`/workflows:plan` command** - Smarter research decision logic before deep dives (#100)
 - **Research checks** - Mandatory API deprecation validation in research flows (#102)
 - **Docs** - Call out experimental OpenCode/Codex providers and install defaults
 - **CLI defaults** - `install` pulls from GitHub by default and writes OpenCode/Codex output to global locations
 
-### Merged PRs
+#### Merged PRs
 
 - upstream [#102](https://github.com/EveryInc/compound-engineering-plugin/pull/102) feat(research): add mandatory API deprecation validation
 - upstream [#101](https://github.com/EveryInc/compound-engineering-plugin/pull/101) feat: Add /workflows:brainstorm command and skill
 - upstream [#100](https://github.com/EveryInc/compound-engineering-plugin/pull/100) feat(workflows:plan): Add smart research decision logic
 
-### Contributors
+#### Contributors
 
 Huge thanks to the community contributors who made this release possible! 🙌
 
@@ -713,28 +718,28 @@ Huge thanks to the community contributors who made this release possible! 🙌
 
 ---
 
-## [2.27.0] - 2026-01-20
+### [2.27.0] - 2026-01-20
 
-### Added
+#### Added
 
 - **`/workflows:plan` command** - Interactive Q&A refinement phase (#88)
   - After generating initial plan, now offers to refine with targeted questions
   - Asks up to 5 questions about ambiguous requirements, edge cases, or technical decisions
   - Incorporates answers to strengthen the plan before finalization
 
-### Changed
+#### Changed
 
 - **`/workflows:work` command** - Incremental commits and branch safety (#93)
   - Now commits after each completed task instead of batching at end
   - Added branch protection checks before starting work
   - Better progress tracking with per-task commits
 
-### Fixed
+#### Fixed
 
 - **`dhh-rails-style` skill** - Fixed broken markdown table formatting (#96)
 - **Documentation** - Updated hardcoded year references from 2025 to 2026 (#86, #91)
 
-### Contributors
+#### Contributors
 
 Huge thanks to the community contributors who made this release possible! 🙌
 
@@ -742,15 +747,15 @@ Huge thanks to the community contributors who made this release possible! 🙌
 - **[@ashwin47](https://github.com/ashwin47)** - Markdown table fix
 - **[@rbouschery](https://github.com/rbouschery)** - Documentation year update
 
-### Summary
+#### Summary
 
 - 27 agents, 23 commands, 14 skills, 1 MCP server
 
 ---
 
-## [2.26.5] - 2026-01-18
+### [2.26.5] - 2026-01-18
 
-### Changed
+#### Changed
 
 - **`/workflows:work` command** - Now marks off checkboxes in plan document as tasks complete
   - Added step to update original plan file (`[ ]` → `[x]`) after each task
@@ -759,9 +764,9 @@ Huge thanks to the community contributors who made this release possible! 🙌
 
 ---
 
-## [2.26.4] - 2026-01-15
+### [2.26.4] - 2026-01-15
 
-### Changed
+#### Changed
 
 - **`/workflows:work` command** - PRs now include Compound Engineered badge
   - Updated PR template to include badge at bottom linking to plugin repo
@@ -770,9 +775,9 @@ Huge thanks to the community contributors who made this release possible! 🙌
 
 ---
 
-## [2.26.3] - 2026-01-14
+### [2.26.3] - 2026-01-14
 
-### Changed
+#### Changed
 
 - **`design-iterator` agent** - Now auto-loads design skills at start of iterations
   - Added "Step 0: Discover and Load Design Skills (MANDATORY)" section
@@ -784,9 +789,9 @@ Huge thanks to the community contributors who made this release possible! 🙌
 
 ---
 
-## [2.26.2] - 2026-01-14
+### [2.26.2] - 2026-01-14
 
-### Changed
+#### Changed
 
 - **`/test-browser` command** - Clarified to use agent-browser CLI exclusively
   - Added explicit "CRITICAL: Use agent-browser CLI Only" section
@@ -797,9 +802,9 @@ Huge thanks to the community contributors who made this release possible! 🙌
 
 ---
 
-## [2.26.1] - 2026-01-14
+### [2.26.1] - 2026-01-14
 
-### Changed
+#### Changed
 
 - **`best-practices-researcher` agent** - Now checks skills before going online
   - Phase 1: Discovers and reads relevant SKILL.md files from plugin, global, and project directories
@@ -810,9 +815,9 @@ Huge thanks to the community contributors who made this release possible! 🙌
 
 ---
 
-## [2.26.0] - 2026-01-14
+### [2.26.0] - 2026-01-14
 
-### Added
+#### Added
 
 - **`/lfg` command** - Full autonomous engineering workflow
   - Orchestrates complete feature development from plan to PR
@@ -820,22 +825,22 @@ Huge thanks to the community contributors who made this release possible! 🙌
   - Uses ralph-loop for autonomous completion
   - Migrated from local command, updated to use `/test-browser` instead of `/playwright-test`
 
-### Summary
+#### Summary
 
 - 27 agents, 21 commands, 14 skills, 1 MCP server
 
 ---
 
-## [2.25.0] - 2026-01-14
+### [2.25.0] - 2026-01-14
 
-### Added
+#### Added
 
 - **`agent-browser` skill** - Browser automation using Vercel's agent-browser CLI
   - Navigate, click, fill forms, take screenshots
   - Uses ref-based element selection (simpler than Playwright)
   - Works in headed or headless mode
 
-### Changed
+#### Changed
 
 - **Replaced Playwright MCP with agent-browser** - Simpler browser automation across all browser-related features:
   - `/test-browser` command - Now uses agent-browser CLI with headed/headless mode option
@@ -849,20 +854,20 @@ Huge thanks to the community contributors who made this release possible! 🙌
 
 - **`/test-browser` command** - Added "Step 0" to ask user if they want headed (visible) or headless browser mode
 
-### Removed
+#### Removed
 
 - **Playwright MCP server** - Replaced by agent-browser CLI (simpler, no MCP overhead)
 - **`/playwright-test` command** - Renamed to `/test-browser`
 
-### Summary
+#### Summary
 
 - 27 agents, 20 commands, 14 skills, 1 MCP server
 
 ---
 
-## [2.23.2] - 2026-01-09
+### [2.23.2] - 2026-01-09
 
-### Changed
+#### Changed
 
 - **`/reproduce-bug` command** - Enhanced with Playwright visual reproduction:
   - Added Phase 2 for visual bug reproduction using browser automation
@@ -872,27 +877,27 @@ Huge thanks to the community contributors who made this release possible! 🙌
   - User flow reproduction with clicks, typing, and snapshots
   - Better documentation structure with 4 clear phases
 
-### Summary
+#### Summary
 
 - 27 agents, 21 commands, 13 skills, 2 MCP servers
 
 ---
 
-## [2.23.1] - 2026-01-08
+### [2.23.1] - 2026-01-08
 
-### Changed
+#### Changed
 
 - **Agent model inheritance** - All 26 agents now use `model: inherit` so they match the user's configured model. Only `lint` keeps `model: haiku` for cost efficiency. (fixes #69)
 
-### Summary
+#### Summary
 
 - 27 agents, 21 commands, 13 skills, 2 MCP servers
 
 ---
 
-## [2.23.0] - 2026-01-08
+### [2.23.0] - 2026-01-08
 
-### Added
+#### Added
 
 - **`/agent-native-audit` command** - Comprehensive agent-native architecture review
   - Launches 8 parallel sub-agents, one per core principle
@@ -901,19 +906,19 @@ Huge thanks to the community contributors who made this release possible! 🙌
   - Generates summary report with overall score and top 10 recommendations
   - Supports single principle audit via argument
 
-### Summary
+#### Summary
 
 - 27 agents, 21 commands, 13 skills, 2 MCP servers
 
 ---
 
-## [2.22.0] - 2026-01-05
+### [2.22.0] - 2026-01-05
 
-### Added
+#### Added
 
 - **`rclone` skill** - Upload files to S3, Cloudflare R2, Backblaze B2, and other cloud storage providers
 
-### Changed
+#### Changed
 
 - **`/feature-video` command** - Enhanced with:
   - Better ffmpeg commands for video/GIF creation (proper scaling, framerate control)
@@ -921,19 +926,19 @@ Huge thanks to the community contributors who made this release possible! 🙌
   - Screenshot copying to project folder
   - Improved upload options workflow
 
-### Summary
+#### Summary
 
 - 27 agents, 20 commands, 13 skills, 2 MCP servers
 
 ---
 
-## [2.21.0] - 2026-01-05
+### [2.21.0] - 2026-01-05
 
-### Fixed
+#### Fixed
 
 - Version history cleanup after merge conflict resolution
 
-### Summary
+#### Summary
 
 This release consolidates all recent work:
 - `/feature-video` command for recording PR demos
@@ -945,25 +950,25 @@ This release consolidates all recent work:
 
 ---
 
-## [2.20.0] - 2026-01-05
+### [2.20.0] - 2026-01-05
 
-### Added
+#### Added
 
 - **`/feature-video` command** - Record video walkthroughs of features using Playwright
 
-### Changed
+#### Changed
 
 - **`create-agent-skills` skill** - Complete rewrite to match Anthropic's official skill specification
 
-### Removed
+#### Removed
 
 - **`dhh-ruby-style` skill** - Merged into `dhh-rails-style` skill
 
 ---
 
-## [2.19.0] - 2025-12-31
+### [2.19.0] - 2025-12-31
 
-### Added
+#### Added
 
 - **`/deepen-plan` command** - Power enhancement for plans. Takes an existing plan and runs parallel research sub-agents for each major section to add:
   - Best practices and industry patterns
@@ -974,13 +979,13 @@ This release consolidates all recent work:
 
   The result is a deeply grounded, production-ready plan with concrete implementation details.
 
-### Changed
+#### Changed
 
 - **`/workflows:plan` command** - Added `/deepen-plan` as option 2 in post-generation menu. Added note: if running with ultrathink enabled, automatically run deepen-plan for maximum depth.
 
-## [2.18.0] - 2025-12-25
+### [2.18.0] - 2025-12-25
 
-### Added
+#### Added
 
 - **`agent-native-architecture` skill** - Added **Dynamic Capability Discovery** pattern and **Architecture Review Checklist**:
 
@@ -997,7 +1002,7 @@ This release consolidates all recent work:
   **New in shared-workspace-architecture.md:**
   - **iCloud File Storage for Multi-Device Sync** - Use iCloud Documents for your shared workspace to get free, automatic multi-device sync without building a sync layer. Includes implementation pattern, conflict handling, entitlements, and when NOT to use it.
 
-### Philosophy
+#### Philosophy
 
 This update codifies a key insight for **agent-native apps**: when integrating with external APIs where the agent should have the same access as the user, use **Dynamic Capability Discovery** instead of static tool mapping. Instead of building `read_steps`, `read_heart_rate`, `read_sleep`... build `list_health_types` + `read_health_data(dataType: string)`. The agent discovers what's available, the API validates the type.
 
@@ -1005,9 +1010,9 @@ Note: This pattern is specifically for agent-native apps following the "whatever
 
 ---
 
-## [2.17.0] - 2025-12-25
+### [2.17.0] - 2025-12-25
 
-### Enhanced
+#### Enhanced
 
 - **`agent-native-architecture` skill** - Major expansion based on real-world learnings from building the Every Reader iOS app. Added 5 new reference documents and expanded existing ones:
 
@@ -1026,13 +1031,13 @@ Note: This pattern is specifically for agent-native apps following the "whatever
 
 - **`agent-native-reviewer` agent** - Significantly enhanced with comprehensive review process covering all new patterns. Now checks for action parity, context parity, shared workspace, tool design (primitives vs workflows), dynamic context injection, and mobile-specific concerns. Includes detailed anti-patterns, output format template, quick checks ("Write to Location" test, Surprise test), and mobile-specific verification.
 
-### Philosophy
+#### Philosophy
 
 These updates operationalize a key insight from building agent-native mobile apps: **"The agent should be able to do anything the user can do, through tools that mirror UI capabilities, with full context about the app state."** The failure case that prompted these changes: an agent asked "what reading feed?" when a user said "write something in my reading feed"—because it had no `publish_to_feed` tool and no context about what "feed" meant.
 
-## [2.16.0] - 2025-12-21
+### [2.16.0] - 2025-12-21
 
-### Enhanced
+#### Enhanced
 
 - **`dhh-rails-style` skill** - Massively expanded reference documentation incorporating patterns from Marc Köhlbrugge's Unofficial 37signals Coding Style Guide:
   - **controllers.md** - Added authorization patterns, rate limiting, Sec-Fetch-Site CSRF protection, request context concerns
@@ -1041,32 +1046,32 @@ These updates operationalize a key insight from building agent-native mobile app
   - **architecture.md** - Added path-based multi-tenancy, database patterns (UUIDs, state as records, hard deletes, counter caches), background job patterns (transaction safety, error handling, batch processing), email patterns, security patterns (XSS, SSRF, CSP), Active Storage patterns
   - **gems.md** - Added expanded what-they-avoid section (service objects, form objects, decorators, CSS preprocessors, React/Vue), testing philosophy with Minitest/fixtures patterns
 
-### Credits
+#### Credits
 
 - Reference patterns derived from [Marc Köhlbrugge's Unofficial 37signals Coding Style Guide](https://github.com/marckohlbrugge/unofficial-37signals-coding-style-guide)
 
-## [2.15.2] - 2025-12-21
+### [2.15.2] - 2025-12-21
 
-### Fixed
+#### Fixed
 
 - **All skills** - Fixed spec compliance issues across 12 skills:
   - Reference files now use proper markdown links (`[file.md](./references/file.md)`) instead of backtick text
   - Descriptions now use third person ("This skill should be used when...") per skill-creator spec
   - Affected skills: agent-native-architecture, andrew-kane-gem-writer, compound-docs, create-agent-skills, dhh-rails-style, dspy-ruby, every-style-editor, file-todos, frontend-design, gemini-imagegen
 
-### Added
+#### Added
 
 - **CLAUDE.md** - Added Skill Compliance Checklist with validation commands for ensuring new skills meet spec requirements
 
-## [2.15.1] - 2025-12-18
+### [2.15.1] - 2025-12-18
 
-### Changed
+#### Changed
 
 - **`/workflows:review` command** - Section 7 now detects project type (Web, iOS, or Hybrid) and offers appropriate testing. Web projects get `/playwright-test`, iOS projects get `/xcode-test`, hybrid projects can run both.
 
-## [2.15.0] - 2025-12-18
+### [2.15.0] - 2025-12-18
 
-### Added
+#### Added
 
 - **`/xcode-test` command** - Build and test iOS apps on simulator using XcodeBuildMCP. Automatically detects Xcode project, builds app, launches simulator, and runs test suite. Includes retries for flaky tests.
 

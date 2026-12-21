@@ -40,9 +40,10 @@ Target Django 5.2 LTS and 6.0. Write code that runs on both:
 
 ## Running Locally
 
-Always run Django apps locally without Docker. `<runner>` is `uv run` if `uv.lock`
-exists, `poetry run` if `poetry.lock` exists or `pyproject.toml` has `[tool.poetry]`,
-and nothing otherwise; every command example in the references uses it:
+Always run Django apps locally without Docker. `<runner>` is `uv run` or
+`poetry run`, picked from the nearest `uv.lock` / `poetry.lock` (or `[tool.poetry]`) walking up from the service
+directory; uv workspace members share the root `uv.lock`.
+Nothing otherwise; every command example in the references uses it:
 
 ```bash
 ENVIRONMENT=local <runner> python src/manage.py runserver 0.0.0.0:8000

@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Use when committing code changes and the changes need grouping into logical units with conventional commit messages and gitmoji.
+description: Use when committing code changes, especially when the working tree mixes several unrelated changes or the project expects conventional commit messages with gitmoji.
 allowed-tools: Bash, Read, Grep, Glob, AskUserQuestion
 user-invocable: true
 disable-model-invocation: true

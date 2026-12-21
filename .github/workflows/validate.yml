@@ -19,16 +19,15 @@ jobs:
         run: shellcheck --severity=error scripts/*.sh scripts/tests/*.sh
 
   mod:
-    name: mod (experimental, non-blocking until it passes once on CI)
+    name: mod (claude plugin validate + services-pane test)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
       - name: Install Claude Code
-        run: npm i -g @anthropic-ai/claude-code
+        run: npm i -g @anthropic-ai/claude-code@2.1.353
       - name: Validate plugin
         run: claude plugin validate .
       - name: Test services-pane mod

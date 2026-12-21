@@ -6,45 +6,76 @@
 MIN_SUPERPOWERS="7.1.0"
 installed="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
 
-# Highest version across all superpowers@* entries; empty when none.
-sp_version=""
+# One line "<status> <version>": status is ok | old | none | unreadable. The highest version
+# across every superpowers@* entry (any marketplace, any scope) is the one compared.
+#
+# Version suffixes. installed_plugins.json records builds as X.Y.Z-<git sha>
+# (e.g. 7.1.0-522986dabe61); that is the X.Y.Z release itself. A suffix is a PRERELEASE only
+# when it is letters, optionally followed by digits (rc1, beta.2, alpha, dev3) and is not a
+# 7-40 character hex string (a sha). A prerelease sorts below its release: 7.1.0-rc1 < 7.1.0.
+# Any other suffix (a sha, +build metadata, anything unrecognised) counts as the release.
+status="none"
 if [ -f "$installed" ]; then
-  sp_version=$(python3 - "$installed" <<'PY' 2>/dev/null
+  status=$(python3 - "$installed" "$MIN_SUPERPOWERS" <<'PY' 2>/dev/null || echo unreadable
 import json, re, sys
+
+def key(v):
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$", v)
+    if not m:
+        m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v)
+        if not m:
+            return None
+        return tuple(int(x) for x in m.groups()[:3]) + (1, "", 0)
+    base = tuple(int(x) for x in m.groups()[:3])
+    suffix = m.group(4) or ""
+    pre = re.match(r"^([A-Za-z]+)[.-]?(\d*)$", suffix)
+    if suffix and pre and not re.match(r"^[0-9a-fA-F]{7,40}$", suffix):
+        return base + (0, pre.group(1).lower(), int(pre.group(2) or 0))
+    return base + (1, "", 0)
+
 try:
-    plugins = json.load(open(sys.argv[1])).get("plugins", {})
+    data = json.load(open(sys.argv[1]))
+    plugins = data.get("plugins", {})
+    if not isinstance(plugins, dict):
+        raise ValueError("plugins is not an object")
 except Exception:
+    print("unreadable")
     sys.exit(0)
 best = None
-for key, entries in plugins.items():
-    if key.split("@")[0] != "superpowers" or not isinstance(entries, list):
+for name, entries in plugins.items():
+    if name.split("@")[0] != "superpowers" or not isinstance(entries, list):
         continue
     for e in entries:
-        v = str(e.get("version", ""))
-        m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v)
-        if m:
-            t = tuple(int(x) for x in m.groups())
-            if best is None or t > best[0]:
-                best = (t, v)
-if best:
-    print(best[1])
+        v = str(e.get("version", "")) if isinstance(e, dict) else ""
+        k = key(v)
+        if k and (best is None or k > best[0]):
+            best = (k, v)
+if best is None:
+    print("none")
+else:
+    print(("ok" if best[0] >= key(sys.argv[2]) else "old") + " " + best[1])
 PY
 )
 fi
+sp_version="${status#* }"
+status="${status%% *}"
 
 problem=""
-if [ -z "$sp_version" ]; then
-  problem="[REQUIRED] superpowers is not installed. Install (7.1.0 is published in obra/superpowers-marketplace):
-  /plugin marketplace add obra/superpowers-marketplace
-  /plugin install superpowers@superpowers-marketplace"
-elif [ "$(printf '%s\n%s\n' "$MIN_SUPERPOWERS" "$sp_version" | sort -V | head -n1)" != "$MIN_SUPERPOWERS" ]; then
-  problem="[REQUIRED] superpowers $sp_version is older than $MIN_SUPERPOWERS. The official marketplace may still serve 7.0.x; switch to obra/superpowers-marketplace:
+case "$status" in
+  ok) exit 0 ;;
+  unreadable)
+    problem="[REQUIRED] could not read installed_plugins.json ($installed): the file exists but is not valid JSON, so superpowers >= $MIN_SUPERPOWERS could not be verified. Restart Claude Code or reinstall superpowers:
+  /plugin install superpowers@superpowers-marketplace" ;;
+  old)
+    problem="[REQUIRED] superpowers $sp_version is older than $MIN_SUPERPOWERS. The official marketplace may still serve 7.0.x; switch to obra/superpowers-marketplace:
   /plugin uninstall superpowers@claude-plugins-official
   /plugin marketplace add obra/superpowers-marketplace
-  /plugin install superpowers@superpowers-marketplace"
-fi
-
-[ -z "$problem" ] && exit 0
+  /plugin install superpowers@superpowers-marketplace" ;;
+  *)
+    problem="[REQUIRED] superpowers is not installed. Install ($MIN_SUPERPOWERS is published in obra/superpowers-marketplace):
+  /plugin marketplace add obra/superpowers-marketplace
+  /plugin install superpowers@superpowers-marketplace" ;;
+esac
 
 python3 -c 'import json,sys; print(json.dumps({"systemMessage": "[py-micro-superpowers] " + sys.argv[1]}))' "$problem"
 exit 0

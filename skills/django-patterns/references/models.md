@@ -493,7 +493,7 @@ def backfill_in_batches(apps, schema_editor):
 ### Migration Commands
 
 ```bash
-# <runner>: uv run (uv.lock) | poetry run (poetry.lock) | none
+# <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
 <runner> python src/manage.py makemigrations
 <runner> python src/manage.py migrate
 <runner> python src/manage.py showmigrations

@@ -717,7 +717,7 @@ def test_order_api_integration(api_client, user):
 ### Running Tests
 
 ```bash
-# <runner>: uv run (uv.lock) | poetry run (poetry.lock) | none
+# <runner>: uv run | poetry run | none, from the nearest uv.lock / poetry.lock (or [tool.poetry]) walking up from the service dir
 ENVIRONMENT=test <runner> pytest tests/ -v
 ENVIRONMENT=test <runner> pytest tests/test_api.py -v -k "test_create_order"
 ```
