@@ -78,12 +78,12 @@ Pick the execution method, first match wins:
 | Subagent-driven | `superpowers:subagent-driven-development` | Fresh implementer and reviewer per task, then a whole-branch review. Most thorough; costs a fresh context per task and per review. |
 | Native | `superpowers:executing-plans` | This session implements every task, then one fresh reviewer checks the whole branch. Cheapest and fastest; no independent review until the end. |
 
-1. **Workspace.** Invoke `superpowers:using-git-worktrees` once, to create or confirm the worktree and feature branch (pipeline mode: the run itself is consent to a worktree; do not ask). Then, in each focused service (or the repo root in single-service mode), install by lockfile (`uv.lock` → `uv sync`; `poetry.lock` or `[tool.poetry]` → `poetry install`; otherwise `pip install -e .`) and run the baseline `pytest` with the matching runner. If a baseline fails, stop and ask whether to proceed or investigate; in pipeline mode, stop and report the failures.
+1. **Workspace.** Invoke `superpowers:using-git-worktrees` once, to create or confirm the worktree and feature branch (pipeline mode: the run itself is consent to a worktree; do not ask). Tell it to skip its project setup and baseline tests: this wrapper runs them per service, and a root-level `pytest` mixes service environments. Then, in each focused service (or the repo root in single-service mode), install by lockfile (`uv.lock` → `uv sync`; `poetry.lock` or `[tool.poetry]` → `poetry install`; otherwise `pip install -e .`) and run the baseline `pytest` with the matching runner. If a baseline fails, stop and ask whether to proceed or investigate; in pipeline mode, stop and report the failures.
 
 2. **Runs.** Multi-service: run the waves in order, and the per-service plans within a wave one at a time (executors share one checkout; never run two at once). No `services:` frontmatter: one run on the input plan. Before each run, record `START=$(git rev-parse HEAD)`, then invoke the chosen executor with:
    - that per-service plan path (or the input plan);
    - the `<focus_context>` block;
-   - "You are already in workspace `<path>` on branch `<branch>`; don't create another";
+   - "You are already in workspace `<path>` on branch `<branch>`; don't create another, and skip project setup and baseline tests (already done per service)";
    - "Use `<START>` as MERGE_BASE for the final review";
    - "Don't invoke finishing-a-development-branch". This wrapper owns finishing (Steps 4 and 5).
 
@@ -135,7 +135,11 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
 
 5. **Mark per-service plans done** — once the checks above pass, set `status: completed` (from `active`) in the frontmatter of every per-service plan whose tasks this run completed. This happens before the `--no-ship` stop, so it applies to normal and `--no-ship` runs.
 
-6. **`--no-ship` boundary** — If `--no-ship` was passed, stop here and report; do not run Step 5.
+6. **Mark the input plan done** — unless `--no-ship` was passed, set `status: completed` (from `active`) in the input plan's frontmatter.
+
+7. **Commit the gate's changes** — if Steps 4.1–4.6 changed any files (test/lint/pre-commit fixes, plan status), commit them by path: `git add <paths>` then `git commit -m "<conventional message>" -- <paths>`. Hooks stay on; never `--no-verify`. Finishing pushes only committed work.
+
+8. **`--no-ship` boundary** — If `--no-ship` was passed, stop here and report; do not run Step 5.
 
 ## Step 5: Finish
 
@@ -144,6 +148,7 @@ Prerequisite: Step 4 quality gate passed. If not, return to Step 4. Never skip p
 1. **Invoke `superpowers:finishing-a-development-branch`**, passing:
    - the deferred items and rulings collected in Step 3, for its "Deferred items" PR section;
    - the PR body content below (Summary, Testing, and the Post-Deploy Monitoring & Validation section from Step 4.4), to put in the PR description;
+   - "Step 4 already ran the full suite per service; for your test step use these commands, not a root `pytest`:" followed by each focused service's test command from its plan header (single-service: the plan header's test command);
    - in pipeline mode: "choose: push and create a PR; do not ask", plus the base branch the worktree was created from.
 
    ```markdown
@@ -173,6 +178,4 @@ Prerequisite: Step 4 quality gate passed. If not, return to Step 4. Never skip p
      - `No additional operational monitoring required: <reason>`
    ```
 
-2. **Update plan status** — set `status: completed` (from `active`) in the frontmatter of the input plan. Per-service plans were already marked at the Step 4 quality gate.
-
-3. **Notify user** — summarize what shipped, link to the PR (if one was created), list the deferred items, and note any follow-ups.
+2. **Notify user** — summarize what shipped, link to the PR (if one was created), list the deferred items, and note any follow-ups.
