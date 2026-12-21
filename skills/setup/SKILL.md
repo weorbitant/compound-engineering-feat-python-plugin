@@ -5,7 +5,7 @@ model: sonnet
 disable-model-invocation: true
 ---
 
-# Compound Engineering Setup
+# py-micro-superpowers Setup
 
 Interactive setup for `py-micro-superpowers.local.md` — configures which agents run during `/workflows:review` and `/workflows:work`.
 
@@ -13,7 +13,13 @@ Detection rules, agent computation, workflow skill mapping, and output template:
 
 ## Step 1: Check Existing Config
 
-Read `py-micro-superpowers.local.md` in project root (if only a legacy `compound-engineering.local.md` exists, read that instead and migrate it: write the new filename on save and delete the legacy file after confirming with the user). If it exists, show current settings and AskUserQuestion:
+Read `py-micro-superpowers.local.md` in project root (if only the legacy config file listed in [legacy-names.md](./references/legacy-names.md) exists, read that instead and migrate it: write the new filename on save and delete the legacy file after confirming with the user).
+
+**Legacy names.** If the config lists any old name from the table in [legacy-names.md](./references/legacy-names.md) (in `review_agents`, `plan_review_agents` or `workflow_skills`), build the proposed rewrite: renamed names replaced by their new name (deduplicated), removed names deleted. Show it as a before/after of the affected keys. Never rewrite silently:
+- **Interactive:** AskUserQuestion (header "Legacy names", options: Apply rewrite (Recommended) / Keep as is — old names still resolve at run time). Write the file only on Apply.
+- **Pipeline mode** (`--non-interactive` in the arguments): print the proposal, do not write, do not ask, and stop.
+
+If the config file exists, show current settings and AskUserQuestion:
 
 ```
 question: "Settings file already exists. What would you like to do?"

@@ -50,7 +50,7 @@ If multiple services are changed, invoke the `microservice-focus` skill (forward
 ## Step 3: Load Reviewer Roster
 
 **Single-service or non-microservice mode:**
-Read `py-micro-superpowers.local.md` in the project root (if it doesn't exist but a legacy `compound-engineering.local.md` does, read that — same schema). Use `review_agents` from the YAML frontmatter.
+Read `py-micro-superpowers.local.md` in the project root (or the legacy config file listed in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md`). Use `review_agents` from the YAML frontmatter.
 
 **Multi-service mode** (use the changed-service list computed in Step 2):
 For each changed service from Step 2's list, check `{service}/py-micro-superpowers.local.md` first (allows per-service agent rosters — e.g., Django agents for one, FastAPI for another). Fall back to root-level `py-micro-superpowers.local.md`.
@@ -60,12 +60,13 @@ If no settings file exists:
 - **Pipeline mode:** skip the setup skill and proceed without a Python reviewer roster (the always-on agent and the baseline reviewer in Step 7 still run).
 
 Clean the roster in memory; never edit the `local.md`:
-- Drop `python-lint` and `agent-native-reviewer` if present, printing one line each: `Skipping <name> (no longer a review agent; see CHANGELOG 4.4.0)`.
+- Drop `python-lint` if present, printing `Skipping python-lint (no longer a review agent; see CHANGELOG 4.4.0)`.
+- Map 4.x names through the agent rows of `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` ("Applying this table"): renamed names are replaced and deduplicated, so two old names for `migration-reviewer` dispatch it once (`Roster: <old> → <new> (renamed in 5.0.0)`); removed names are dropped (`Roster: <old> skipped (removed in 5.0.0)`).
 - Resolve each bare roster name to a `subagent_type`. A plugin agent lives at `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` (`<dir>` is `review`, `research`, `design` or `workflow`) and is dispatched as `py-micro-superpowers:<dir>:<name>` (e.g. `python-quality-reviewer` → `py-micro-superpowers:review:python-quality-reviewer`). A project agent lives at `.claude/agents/<name>.md` and is dispatched as `<name>`. Drop any name matching neither, printing a one-line warning. The flat form `py-micro-superpowers:<name>` does not exist and fails with "Agent type not found".
 
 ## Step 4: Load Project Workflow Skills
 
-From the same `py-micro-superpowers.local.md`, parse `workflow_skills.review`. Load each listed skill now. They provide Python-specific context that helps interpret review findings.
+From the same `py-micro-superpowers.local.md`, parse `workflow_skills.review`. Resolve each name through `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` ("Applying this table": renamed skills load under the new name with a note, removed or unknown skills are skipped with a warning), then load each remaining skill now. They provide Python-specific context that helps interpret review findings.
 
 ## Step 5: Identify Conditional Agents
 

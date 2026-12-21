@@ -24,7 +24,7 @@ If the `superpowers:subagent-driven-development` or `superpowers:executing-plans
 
 ## Step 1: Load Project Workflow Skills
 
-Read `py-micro-superpowers.local.md` (if it doesn't exist but a legacy `compound-engineering.local.md` does, read that — same schema). If `workflow_skills.work` is set, load each listed skill now (e.g., `django-patterns`, `pytest-patterns`).
+Read `py-micro-superpowers.local.md` (or the legacy config file listed in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md`). If `workflow_skills.work` is set, resolve each name through that file's "Applying this table" rules (renamed → new name with a note, removed or unknown → skipped with a warning) and load each remaining skill now (e.g., `django-patterns`, `pytest-patterns`).
 
 ## Step 2: Microservice Focus + Execution Order
 
@@ -116,7 +116,7 @@ Step 5 cannot start until all checks in this step pass. This is not advisory.
 
    Do not skip this cycle. Every fix can introduce new failures — always re-run from the top.
 
-2. **Optional Reviewer Agents** — for risky or large changes, read `review_agents` from `py-micro-superpowers.local.md`. If present, clean and resolve the roster with the same rules as `/workflows:review` Step 3 (skip `python-lint` and `agent-native-reviewer` with a note, resolve plugin agents to `py-micro-superpowers:<dir>:<name>` from `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` and project `.claude/agents/<name>.md` agents to `<name>`, warn on and drop unknown names), then dispatch each with the Agent tool using that `subagent_type`, in parallel in one message, with the `<focus_context>` block when built. Present findings; address critical ones before proceeding.
+2. **Optional Reviewer Agents** — for risky or large changes, read `review_agents` from `py-micro-superpowers.local.md`. If present, clean and resolve the roster with the same rules as `/workflows:review` Step 3 (skip `python-lint` with a note, map 4.x names through the agent rows of `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` and deduplicate, resolve plugin agents to `py-micro-superpowers:<dir>:<name>` from `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` and project `.claude/agents/<name>.md` agents to `<name>`, warn on and drop unknown names), then dispatch each with the Agent tool using that `subagent_type`, in parallel in one message, with the `<focus_context>` block when built. Present findings; address critical ones before proceeding.
 
 3. **Final Validation Checklist** — all must be true:
    - [ ] Every executor final message reports all tasks complete and no open Critical/Important findings

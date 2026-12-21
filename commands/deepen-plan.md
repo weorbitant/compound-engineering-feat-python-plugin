@@ -79,6 +79,8 @@ ls .claude/skills/ 2>/dev/null
 #    resolve each name against the three locations above, then "$CFG/skills/"
 ```
 
+Before resolving the `workflow_skills.plan` names, apply the "Applying this table" rules in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` (renamed → new name with a note, removed or unknown → skipped with a warning).
+
 Do not crawl other installed plugins. Only the sources above are in scope.
 
 **Step 2: For each discovered skill, read its SKILL.md to understand what it does**

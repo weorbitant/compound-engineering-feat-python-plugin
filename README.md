@@ -213,7 +213,7 @@ Or add it to a project `.mcp.json`:
 
 ### Workflow Skills
 
-Customize which skills load per workflow via `py-micro-superpowers.local.md` in your project root (a legacy `compound-engineering.local.md` is still honored):
+Customize which skills load per workflow via `py-micro-superpowers.local.md` in your project root (legacy 4.x config files and component names still load):
 
 ```yaml
 ---
