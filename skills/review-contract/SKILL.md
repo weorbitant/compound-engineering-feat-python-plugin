@@ -6,7 +6,7 @@ user-invocable: false
 
 # Review Contract
 
-Single output format for every review agent. Emit findings in this shape and nothing else, so the orchestrator can merge results mechanically.
+Single output format for every review agent. Emit findings in this shape plus the two lists below, so the orchestrator can merge results mechanically.
 
 ## Finding format
 
@@ -15,7 +15,7 @@ One block per finding:
 ```
 ### [Critical|Important|Minor] <short title>
 - **Where:** `path:line`
-- **Category:** <kebab-case>
+- **Category:** <one value from the list below>
 - **Issue:** <one or two sentences>
 - **Fix:** <concrete change>
 - **Confidence:** high|medium
@@ -23,6 +23,8 @@ One block per finding:
 
 - Critical: data loss, security hole, or broken behavior. Important: likely bug or maintainability risk. Minor: style or polish.
 - Report only findings with confidence high or medium. Drop anything weaker.
+- Category values: correctness, security, data-integrity, migration, performance, n-plus-one, concurrency, async, error-handling, typing, testing, api-contract, architecture, simplicity, style, docs, other. Pick from this list only; use `other` if nothing fits.
+- The merge key is `Where` + `Category`.
 - Use one `path:line` per finding; split multi-location issues.
 
 ## After the findings
@@ -35,7 +37,7 @@ One block per finding:
 - <issue> → <owner agent>
 ```
 
-Both lists are required; leave a list empty when it has no entries.
+Both headings are always present. Write `- None` under a list with no entries; no other empty form.
 
 ## Rules
 
