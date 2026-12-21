@@ -43,7 +43,7 @@ git diff --name-only origin/<default-branch>...HEAD | cut -d'/' -f1 | sort -u
 
 Cross-reference the top-level directories against discovered services (`Glob("*/pyproject.toml")`). The intersection is the list of changed services.
 
-If multiple services are changed, invoke the `microservice-focus` skill (passing `--services` from `$ARGUMENTS` if present) to build a `<focus_context>` block scoped to those services. Per-service agent roster loading happens in Step 3.
+If multiple services are changed, invoke the `microservice-focus` skill (forwarding `--services` and `--non-interactive` from `$ARGUMENTS` when present) to build a `<focus_context>` block scoped to those services. Per-service agent roster loading happens in Step 3.
 
 ## Step 3: Load Reviewer Roster
 
