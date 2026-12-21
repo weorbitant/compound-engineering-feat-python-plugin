@@ -1,6 +1,6 @@
 # Legacy Names (4.x → 5.0.0)
 
-Components removed or renamed in 5.0.0. A 4.x `py-micro-superpowers.local.md` may still list the old names; every reader of that file resolves them through this table instead of failing.
+Components removed or renamed in 5.0.0. Command names are bare, except the changelog command, written with its leading slash so the leftover guard does not also match `CHANGELOG.md`. A 4.x `py-micro-superpowers.local.md` may still list the old names; every reader of that file resolves them through this table instead of failing.
 
 | Old name | Kind | Now |
 |---|---|---|
@@ -14,6 +14,10 @@ Components removed or renamed in 5.0.0. A 4.x `py-micro-superpowers.local.md` ma
 | fastapi-sqlalchemy | skill | sqlalchemy-patterns |
 | agent-browser, agent-native-architecture, frontend-design, gemini-imagegen, rclone, document-review | skill | removed |
 | resolve_todo_parallel | command | /resolve-todos |
+| resolve_parallel | command | removed — use superpowers:dispatching-parallel-agents |
+| create-agent-skill, heal-skill | command | removed — use superpowers:writing-skills |
+| feature-video, test-browser, agent-native-audit, generate_command | command | removed |
+| /changelog | command | removed |
 | compound-engineering.local.md | config file | py-micro-superpowers.local.md (still read as a fallback) |
 
 ## Applying this table

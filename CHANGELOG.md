@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Frontend, media and browser components: skills `agent-browser`, `agent-native-architecture`, `frontend-design`, `gemini-imagegen`, `rclone`, `document-review`; agents `design-iterator`, `design-implementation-reviewer`, `agent-native-reviewer`.
 - `bug-reproduction-validator` agent (use `/reproduce-bug`).
+- Commands `feature-video`, `test-browser`, `agent-native-audit`, `generate_command`, `changelog`; `create-agent-skill` and `heal-skill` (use `superpowers:writing-skills`); `resolve_parallel` (use `superpowers:dispatching-parallel-agents`).
 
 ### Changed
 - `migration-reviewer` absorbs `data-integrity-guardian` and `deployment-verification-agent`, including the deploy Go/No-Go section and service order.
@@ -52,6 +53,9 @@ Old names in `py-micro-superpowers.local.md` keep working: they are mapped or sk
 - Skill `fastapi-sqlalchemy`: now `sqlalchemy-patterns`.
 - Skills `agent-browser`, `agent-native-architecture`, `frontend-design`, `gemini-imagegen`, `rclone`, `document-review`: removed.
 - Command `resolve_todo_parallel`: now `/resolve-todos`.
+- Commands `feature-video`, `test-browser`, `agent-native-audit`, `generate_command`, `changelog`: removed.
+- Commands `create-agent-skill`, `heal-skill`: removed; use `superpowers:writing-skills`.
+- Command `resolve_parallel`: removed; use `superpowers:dispatching-parallel-agents`.
 - Config file `compound-engineering.local.md`: now `py-micro-superpowers.local.md` (the old file is still read as a fallback).
 - Agents are dispatched as `py-micro-superpowers:<dir>:<name>`; roster entries stay bare names.
 - Run `/setup` to refresh the roster.
