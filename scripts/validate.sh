@@ -243,12 +243,17 @@ def fail(f, n, msg):
     bad = True
     print(f"FAIL: {f}:{n}: {msg}", file=sys.stderr)
 for f in sorted(files):
-    in_fence = False
+    in_fence, fence_ch, fence_len = False, "", 0
     prev_table = False
     route_table = False  # current table has a Route/Endpoint header: its backticked paths are URLs
     for n, line in enumerate(open(f, encoding="utf-8"), 1):
-        if re.match(r"\s*(```|~~~)", line):
-            in_fence = not in_fence
+        fm = re.match(r"\s*(`{3,}|~{3,})", line)
+        if fm:
+            mark = fm.group(1)
+            if not in_fence:
+                in_fence, fence_ch, fence_len = True, mark[0], len(mark)
+            elif mark[0] == fence_ch and len(mark) >= fence_len and not line.strip().strip(fence_ch):
+                in_fence = False
             prev_table = False
             continue
         is_row = line.lstrip().startswith("|")
@@ -257,12 +262,17 @@ for f in sorted(files):
         prev_table = is_row
         if in_fence:
             # fenced: only a line that starts with a slash command (not /tmp/x, URLs, GET /x)
-            # a `|` on the line means a regex alternation (/not found|x/), not an invocation
+            # a regex literal (/not found|x/) is not an invocation: its first
+            # slash-delimited segment contains `|` or it is closed by another `/`
             m = re.match(r"\s*/([A-Za-z][\w:-]*)(?:\s|$)", line)
-            if m and "|" not in line and m.group(1) not in valid_slash:
+            seg = line.strip()[1:].split("/", 1)
+            regex = (len(seg) > 1 and "|" in seg[0]) or line.strip().rstrip(",;)").endswith("/")
+            if m and not regex and m.group(1) not in valid_slash:
                 fail(f, n, f"unknown slash command /{m.group(1)} in code fence")
-        elif not (is_row and route_table):
+        else:
             for m in re.finditer(r"`/([A-Za-z][\w:-]*)(?:\s[^`]*)?`", line):
+                if is_row and route_table and ":" not in m.group(1):
+                    continue  # URL path in a Route/Endpoint table
                 if m.group(1) not in valid_slash:
                     fail(f, n, f"unknown slash command /{m.group(1)}")
         for m in re.finditer(r"(?<![\w-])superpowers:([a-z][a-z0-9-]*)", line):
