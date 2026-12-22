@@ -77,6 +77,17 @@ Roster entries (`review_agents` in `py-micro-superpowers.local.md`, setup defaul
 
 ## Adding Components
 
+### Writing prompts
+
+Agents, commands and skills run on current Claude models (`opus`, `sonnet` and `haiku` resolve to the newest of each tier). Based on [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/):
+
+- Give the goal, the reasons and the completion criteria. Number steps only where the order matters, and keep exact commands for fragile operations.
+- State a rule once, in normal case, with its reason. To get more depth, raise effort; don't add emphasis, "be thorough" or scripted reasoning (`<thinking>` tags, "first pass, second pass").
+- Say when delegation pays off instead of requiring it. Agents that edit share one checkout: never split one file between two.
+- Check finished work once against stated criteria, and bound every retry loop.
+- Reviewers report everything with a confidence; the command that merges the findings filters.
+- Put routing cues in the agent's `description`. The body reaches only the dispatched agent, so example dialogues there route nothing (check 20).
+
 ### Adding an agent
 
 - File: `agents/<review|research|workflow>/<name>.md`; frontmatter `name:` equals the filename and `description:` is set (check 2).
@@ -123,6 +134,7 @@ Put workflow commands in `commands/workflows/` with `name: workflows:<x>`, utili
 | 17 | No hardcoded config dir; use `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` |
 | 18 | Skill description starts with "Use when", is at most 1024 characters, and the skill sets no `model:` |
 | 19 | Leftover names (a fixed word list plus every old name in `legacy-names.md`) appear only in that table, `CHANGELOG.md`, `docs/` and `mods/`; the README fork-credit line is exempt by hash, so keep it byte-identical |
+| 20 | No `<examples>` block in an agent body, and no `<thinking>`, `<scratchpad>` or `<brainstorm>` tags in agents, commands or skills |
 
 ## Skill Compliance Checklist
 

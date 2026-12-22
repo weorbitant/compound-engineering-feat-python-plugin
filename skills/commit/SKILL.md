@@ -135,7 +135,7 @@ If the hook fails:
 3. Create a **new** commit with the same message — NOT amend (original commit didn't happen)
 4. If it fails again, show errors and ask user
 
-**NEVER** skip hooks with `--no-verify`.
+Never skip hooks with `--no-verify`.
 
 ### Step 9 — Next group or finish
 

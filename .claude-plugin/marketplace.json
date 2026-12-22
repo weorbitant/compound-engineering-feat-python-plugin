@@ -9,7 +9,7 @@
       "name": "py-micro-superpowers",
       "source": "./",
       "description": "Superpowers for Python microservices. 19 agents, 9 commands, 16 skills, 1 MCP server.",
-      "version": "5.0.0",
+      "version": "5.1.0",
       "author": {
         "name": "BaronVonSario"
       }

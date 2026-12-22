@@ -17,14 +17,11 @@ Deliverable: a failing pytest test in the affected service's `tests/`, named `te
 
 Extract from the issue: steps to reproduce, expected vs actual behavior, environment, and any error messages or stack traces.
 
-Run the following research agents in parallel (Agent tool):
+Find the code path and form a hypothesis for the cause: read the code, the existing tests and fixtures for the intended behavior, any logging output, and the recent history of the files involved.
 
-1. Agent `py-micro-superpowers:research:repo-research-analyst` (issue_description)
-2. Agent `py-micro-superpowers:research:git-history-analyzer` (issue_description)
+Do this directly when the issue points at the code. When it does not, delegate the search: `py-micro-superpowers:research:repo-research-analyst` to locate the behavior in an unfamiliar or multi-service repo, `py-micro-superpowers:research:git-history-analyzer` when the bug looks like a regression. Give them the issue text and, in multi-service mode, the `<focus_context>` block (from the `microservice-focus` skill).
 
-In multi-service mode, include the `<focus_context>` block (from the `microservice-focus` skill) in each spawned agent's prompt so the agents stay scoped to the relevant service(s).
-
-Think about where it could go wrong. Look for logging output that helps, and rerun the agents with what you learn until the cause is clear. Check existing tests and fixtures for the intended behavior.
+If the cause is still unclear after the evidence at hand is exhausted, go on with the best-supported hypothesis and say so in the report.
 
 ## Phase 2: Write the failing test
 

@@ -86,8 +86,8 @@ More in [references/workflows.md](./references/workflows.md).
 | Trigger | Flow | Tool |
 |---------|------|------|
 | Code review | `/workflows:review --todos` → findings → `/triage` → todos | Review agent + skill |
-| PR comments | `/resolve-pr-parallel` → individual fixes → todos | gh CLI + skill |
-| Code TODOs | `/resolve-todos` → fixes + complex todos | Agent + skill |
+| PR comments | `/resolve-pr-parallel` → fixes → threads resolved | gh CLI + skill |
+| Approved todos | `/resolve-todos` → fixes → `complete` | Agent + skill |
 | Planning | Brainstorm → create todo → work → complete | Skill |
 | Feedback | Discussion → create → triage → work | Skill + slash |
 

@@ -6,16 +6,9 @@ disable-model-invocation: true
 allowed-tools: Bash(gh *), Bash(git *), Bash(bash *), Read
 ---
 
-# Resolve PR Comments in Parallel
+# Resolve PR Comments
 
-Resolve all unresolved PR review comments by spawning parallel agents for each thread.
-
-## Context Detection
-
-Claude Code automatically detects git context:
-- Current branch and associated PR
-- All PR comments and review threads
-- Works with any PR by specifying the number
+Resolve the unresolved review threads of a PR (the given number, or the current branch's PR), in parallel where they are independent.
 
 ## Workflow
 
@@ -27,7 +20,7 @@ Fetch unresolved review threads using the GraphQL script:
 bash ${CLAUDE_PLUGIN_ROOT}/skills/resolve-pr-parallel/scripts/get-pr-comments PR_NUMBER
 ```
 
-This returns only **unresolved, non-outdated** threads with file paths, line numbers, and comment bodies.
+This returns only unresolved, non-outdated threads with file paths, line numbers, and comment bodies.
 
 If the script fails, fall back to:
 ```bash
@@ -35,55 +28,33 @@ gh pr view PR_NUMBER --json reviews,comments
 gh api repos/{owner}/{repo}/pulls/PR_NUMBER/comments
 ```
 
-### 2. Plan
+### 2. Resolve
 
-Create a task list (TaskCreate/TaskUpdate) of all unresolved items grouped by type:
-- Code changes requested
-- Questions to answer
-- Style/convention fixes
-- Test additions needed
+Apply `superpowers:receiving-code-review` before changing code. A thread that only asks a question needs an answer, not a change.
 
-### 3. Implement (PARALLEL)
+Resolve small threads directly. Delegate when several sizeable threads are independent: one `py-micro-superpowers:workflow:pr-comment-resolver` agent per group, dispatched in one message. Agents share this checkout, so threads on the same file belong to the same group. Each prompt contains the comments with their paths and lines, the `superpowers:receiving-code-review` instruction, and the `<focus_context>` block (from the `microservice-focus` skill) in a multi-service repo.
 
-Spawn a `pr-comment-resolver` agent for each unresolved item in parallel.
+### 3. Verify and commit
 
-If there are 3 comments, spawn 3 agents:
+Run the tests of the affected services once all changes are in place, fix what they broke, and commit with a message that references the PR feedback.
 
-1. Agent `py-micro-superpowers:workflow:pr-comment-resolver` (comment1)
-2. Agent `py-micro-superpowers:workflow:pr-comment-resolver` (comment2)
-3. Agent `py-micro-superpowers:workflow:pr-comment-resolver` (comment3)
+### 4. Push, then resolve threads
 
-Always run all in parallel subagents for each item. Include the `<focus_context>` block (from the `microservice-focus` skill) in each prompt. Each resolver subagent applies `superpowers:receiving-code-review` before changing any code.
-
-### 4. Commit & Resolve
-
-- Commit changes with a clear message referencing the PR feedback
-- Resolve each thread programmatically:
+Ask the user before running `git push`. Resolve a thread only after the commit that addresses it is pushed: a resolved thread tells the reviewer that the fix is on the PR.
 
 ```bash
 bash ${CLAUDE_PLUGIN_ROOT}/skills/resolve-pr-parallel/scripts/resolve-pr-thread THREAD_ID
 ```
 
-- Ask the user before running `git push`, then push to remote. In pipeline mode (`--non-interactive` in arguments), never ask: skip the push and report the branch as unpushed.
+Leave open the threads that were not addressed: questions, and changes you disagree with. List each with the proposed reply, so the user can decide what to post.
 
-### 5. Verify
+In pipeline mode (`--non-interactive` in arguments), never ask: skip the push, resolve no threads, and report the branch as unpushed with the thread IDs that are ready to resolve.
 
-Re-fetch comments to confirm all threads are resolved:
+### 5. Confirm
 
-```bash
-bash ${CLAUDE_PLUGIN_ROOT}/skills/resolve-pr-parallel/scripts/get-pr-comments PR_NUMBER
-```
-
-Should return an empty array `[]`. If threads remain, repeat from step 1.
+After resolving, fetch the threads once more with `get-pr-comments`. Only the ones left open on purpose should remain; report any other.
 
 ## Scripts
 
 - [get-pr-comments](./scripts/get-pr-comments) - GraphQL query for unresolved review threads
 - [resolve-pr-thread](./scripts/resolve-pr-thread) - GraphQL mutation to resolve a thread by ID
-
-## Success Criteria
-
-- All unresolved review threads addressed
-- Changes committed (and pushed once the user approved)
-- Threads resolved via GraphQL (marked as resolved on GitHub)
-- Empty result from get-pr-comments on verify

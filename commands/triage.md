@@ -6,299 +6,48 @@ disable-model-invocation: true
 model: haiku
 ---
 
-Read all pending todos in the todos/ directory
+# Triage
 
-Present all findings, decisions, or issues here one by one for triage. The goal is to go through each item and decide whether to add it to the CLI todo system.
+Go through the pending todos in `todos/` (or the findings given in `$ARGUMENTS` or the conversation) one at a time, and let the user decide which become approved work. Triage only decides: `/resolve-todos` makes the fixes, so change nothing outside `todos/`.
 
-**IMPORTANT: DO NOT CODE ANYTHING DURING TRIAGE!**
+File names, frontmatter, statuses and the template are defined in `${CLAUDE_PLUGIN_ROOT}/skills/file-todos/SKILL.md`; read it before writing a file.
 
-This command is for:
+## For each item
 
-- Triaging code review findings
-- Processing security audit results
-- Reviewing performance analysis
-- Handling any other categorized findings that need tracking
-
-## Workflow
-
-### Step 1: Present Each Finding
-
-For each finding, present in this format:
+Present it in this format, then wait for the answer:
 
 ```
 ---
-Issue #X: [Brief Title]
+Issue #5 (3 of 10): Missing transaction boundaries in OAuth callback
 
-Severity: 🔴 P1 (CRITICAL) / 🟡 P2 (IMPORTANT) / 🔵 P3 (NICE-TO-HAVE)
-
-Category: [Security/Performance/Architecture/Bug/Feature/etc.]
-
-Description:
-[Detailed explanation of the issue or improvement]
-
-Location: [file_path:line_number]
-
-Problem Scenario:
-[Step by step what's wrong or could happen]
-
-Proposed Solution:
-[How to fix it]
-
-Estimated Effort: [Small (< 2 hours) / Medium (2-8 hours) / Large (> 8 hours)]
-
----
-Do you want to add this to the todo list?
-1. yes - create todo file
-2. next - skip this item
-3. custom - modify before creating
-```
-
-### Step 2: Handle User Decision
-
-**When user says "yes":**
-
-1. **Update existing todo file** (if it exists) or **Create new filename:**
-
-   If todo already exists (from code review):
-
-   - Rename file from `{id}-pending-{priority}-{desc}.md` → `{id}-ready-{priority}-{desc}.md`
-   - Update YAML frontmatter: `status: pending` → `status: ready`
-   - Keep issue_id, priority, and description unchanged
-
-   If creating new todo:
-
-   ```
-   {next_id}-ready-{priority}-{brief-description}.md
-   ```
-
-   Priority mapping:
-
-   - 🔴 P1 (CRITICAL) → `p1`
-   - 🟡 P2 (IMPORTANT) → `p2`
-   - 🔵 P3 (NICE-TO-HAVE) → `p3`
-
-   Example: `042-ready-p1-transaction-boundaries.md`
-
-2. **Update YAML frontmatter:**
-
-   ```yaml
-   ---
-   status: ready # IMPORTANT: Change from "pending" to "ready"
-   priority: p1 # or p2, p3 based on severity
-   issue_id: "042"
-   tags: [category, relevant-tags]
-   dependencies: []
-   ---
-   ```
-
-3. **Populate or update the file:**
-
-   ```yaml
-   # [Issue Title]
-
-   ## Problem Statement
-   [Description from finding]
-
-   ## Findings
-   - [Key discoveries]
-   - Location: [file_path:line_number]
-   - [Scenario details]
-
-   ## Proposed Solutions
-
-   ### Option 1: [Primary solution]
-   - **Pros**: [Benefits]
-   - **Cons**: [Drawbacks if any]
-   - **Effort**: [Small/Medium/Large]
-   - **Risk**: [Low/Medium/High]
-
-   ## Recommended Action
-   [Filled during triage - specific action plan]
-
-   ## Technical Details
-   - **Affected Files**: [List files]
-   - **Related Components**: [Components affected]
-   - **Database Changes**: [Yes/No - describe if yes]
-
-   ## Resources
-   - Original finding: [Source of this issue]
-   - Related issues: [If any]
-
-   ## Acceptance Criteria
-   - [ ] [Specific success criteria]
-   - [ ] Tests pass
-   - [ ] Code reviewed
-
-   ## Work Log
-
-   ### {date} - Approved for Work
-   **By:** Claude Triage System
-   **Actions:**
-   - Issue approved during triage session
-   - Status changed from pending → ready
-   - Ready to be picked up and worked on
-
-   **Learnings:**
-   - [Context and insights]
-
-   ## Notes
-   Source: Triage session on {date}
-   ```
-
-4. **Confirm approval:** "✅ Approved: `{new_filename}` (Issue #{issue_id}) - Status: **ready** → Ready to work on"
-
-**When user says "next":**
-
-- **Leave the todo file in place** - do not rename, edit, or delete it
-- Move on to the next item
-- Track skipped items for summary
-
-**When user says "custom":**
-
-- Ask what to modify (priority, description, details)
-- Update the information
-- Present revised version
-- Ask again: yes/next/custom
-
-### Step 3: Continue Until All Processed
-
-- Process all items one by one
-- Track progress with the task list for visibility
-
-### Step 4: Final Summary
-
-After all items processed:
-
-````markdown
-## Triage Complete
-
-**Total Items:** [X] **Todos Approved (ready):** [Y] **Skipped:** [Z]
-
-### Approved Todos (Ready for Work):
-
-- `042-ready-p1-transaction-boundaries.md` - Transaction boundary issue
-- `043-ready-p2-cache-optimization.md` - Cache performance improvement ...
-
-### Skipped Items (left in place):
-
-- Item #5: [reason] - File unchanged in todos/
-- Item #12: [reason] - File unchanged in todos/
-
-### Summary of Changes Made:
-
-During triage, the following status updates occurred:
-
-- **Pending → Ready:** Filenames and frontmatter updated to reflect approved status
-- Each approved file now has `status: ready` in YAML frontmatter
-
-### Next Steps:
-
-1. View approved todos ready for work:
-   ```bash
-   ls todos/*-ready-*.md
-   ```
-
-2. Start work on approved items:
-   ```bash
-   /resolve-todos  # Work on multiple approved items efficiently
-   ```
-
-3. Or pick individual items to work on
-
-4. As you work, update todo status:
-   - Ready → In Progress (in your local context as you work)
-   - In Progress → Complete (rename file: ready → complete, update frontmatter)
-````
-
-## Example Response Format
-
-```
-
----
-
-Issue #5: Missing Transaction Boundaries for Multi-Step Operations
-
-Severity: 🔴 P1 (CRITICAL)
-
-Category: Data Integrity / Security
-
-Description: The google_oauth2_callback view performs multiple database operations without transaction protection. If any step fails midway, the database is left in an inconsistent state.
-
+Severity: 🔴 P1 (Critical) | 🟡 P2 (Important) | 🔵 P3 (Nice-to-have)
+Category: Data integrity
 Location: src/accounts/views.py:13-50
 
-Problem Scenario:
+Problem:
+The callback updates the user, then creates the account, with no transaction. If the second write fails, the user has a new email and no account, and the next login fails.
 
-1. User.objects.update() succeeds (email changed)
-2. Account.save() fails (validation error)
-3. Result: User has changed email but no associated Account
-4. Next login attempt fails completely
+Proposed solution:
+Wrap the writes in `with transaction.atomic():`.
 
-Operations Without Transaction:
+Effort: Small
 
-- User confirmation (line 13)
-- Waitlist removal (line 14)
-- User profile update (line 21-23)
-- Account creation (line 28-37)
-- Avatar upload (line 39-45)
-- Journey creation (line 47)
-
-Proposed Solution: Wrap all operations in `with transaction.atomic():` block
-
-Estimated Effort: Small (30 minutes)
-
----
-
-Do you want to add this to the todo list?
-
-1. yes - create todo file
-2. next - skip this item
-3. custom - modify before creating
-
+1. yes - approve
+2. next - skip
+3. custom - modify first
 ```
 
-## Important Implementation Details
+- **yes**
+  - The todo file exists: rename it from `{id}-pending-{priority}-{desc}.md` to `{id}-ready-{priority}-{desc}.md`, set `status: ready`, fill in "Recommended Action", and add a Work Log entry for the approval.
+  - No file yet: create `{next_id}-ready-{priority}-{desc}.md` from the template with the finding's details.
+  - Confirm with the new file name.
+- **next:** leave the file as it is and go on.
+- **custom:** ask what to change, apply it, and present the item again.
 
-### Status Transitions During Triage
+## When all items are done
 
-**When "yes" is selected:**
-1. Rename file: `{id}-pending-{priority}-{desc}.md` → `{id}-ready-{priority}-{desc}.md`
-2. Update YAML frontmatter: `status: pending` → `status: ready`
-3. Update Work Log with triage approval entry
-4. Confirm: "✅ Approved: `{filename}` (Issue #{issue_id}) - Status: **ready**"
+List the approved todos (file name and title) and the skipped ones, then offer:
 
-**When "next" is selected:**
-1. Leave the todo file in todos/ untouched
-2. Skip to next item
-
-### Progress Tracking
-
-Every time you present a todo as a header, include:
-- **Progress:** X/Y completed (e.g., "3/10 completed")
-- **Estimated time remaining:** Based on how quickly you're progressing
-- **Pacing:** Monitor time per finding and adjust estimate accordingly
-
-Example:
-```
-
-Progress: 3/10 completed | Estimated time: ~2 minutes remaining
-
-```
-
-### Do Not Code During Triage
-
-- ✅ Present findings
-- ✅ Make yes/next/custom decisions
-- ✅ Update todo files (rename, frontmatter, work log)
-- ❌ Do NOT implement fixes or write code
-- ❌ Do NOT add detailed implementation details
-- ❌ That's for /resolve-todos phase
-
-When done give these options
-
-```markdown
-What would you like to do next?
-
-1. run /resolve-todos to resolve the todos
-2. commit the todos
-3. nothing, go chill
-```
+1. Run `/resolve-todos` on the approved todos
+2. Commit the todos
+3. Stop here

@@ -26,7 +26,7 @@ If the `superpowers:subagent-driven-development` or `superpowers:executing-plans
 
 ## Step 1: Load Project Workflow Skills
 
-Read `py-micro-superpowers.local.md`. If `workflow_skills.work` is set, resolve each name through that file's "Applying this table" rules (renamed → new name with a note, removed or unknown → skipped with a warning) and load each remaining skill now (e.g., `django-patterns`, `pytest-patterns`).
+Read `py-micro-superpowers.local.md`. If `workflow_skills.work` is set, resolve each name through the "Applying this table" rules in `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` (renamed → new name with a note, removed or unknown → skipped with a warning) and load each remaining skill now (e.g., `django-patterns`, `pytest-patterns`).
 
 ## Step 2: Microservice Focus + Execution Order
 
@@ -82,7 +82,7 @@ Pick the execution method, first match wins:
 
 1. **Workspace.** Invoke `superpowers:using-git-worktrees` once, to create or confirm the worktree and feature branch (pipeline mode: the run itself is consent to a worktree; do not ask). Tell it to skip its project setup and baseline tests: this wrapper runs them per service, and a root-level `pytest` mixes service environments. Then, in each focused service (or the repo root in single-service mode), install by the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection") (`uv` → `uv sync`; `poetry` → `poetry install`; none → `pip install -e .`) and run the baseline `pytest` with the matching runner. If a baseline fails, stop and ask whether to proceed or investigate; in pipeline mode, stop and report the failures.
 
-   **Plan check.** The worktree is created from `HEAD`, so only committed plans are in it. Confirm the input plan (and, multi-service, every per-service plan from Step 2) exists at the same path inside the worktree. If any is missing, stop and report the missing paths, telling the user to commit the plan (`/workflows:plan` commits it) and re-run.
+   **Plan check.** The worktree is created from `HEAD`, so only committed plans are in it. Confirm the input plan (and, multi-service, every per-service plan from Step 2) exists at the same path inside the worktree with the same content as in the original checkout. If any is missing or differs, stop and report the paths, telling the user to commit the plan (`/workflows:plan` and `/deepen-plan` commit it) and re-run.
 
 2. **Runs.** Multi-service: run the waves in order, and the per-service plans within a wave one at a time (executors share one checkout; never run two at once). No `services:` frontmatter: one run on the input plan. Before each run, record `START=$(git rev-parse HEAD)`, then invoke the chosen executor with:
    - that per-service plan path (or the input plan);
@@ -94,47 +94,29 @@ Pick the execution method, first match wins:
 
 3. **Collect.** From each run's final message, copy "Deferred minors", "Rulings I made" and any parked findings verbatim, labelled by service (`[service-a] ...`). Step 5 hands them to finishing.
 
-## Step 4: Python Quality Gate (MANDATORY — blocks Step 5)
+## Step 4: Python Quality Gate (blocks Step 5)
 
-Step 5 cannot start until all checks in this step pass. This is not advisory.
+Step 5 publishes the branch, so it starts only when every check here passes. A failing check that looks unrelated to the change still blocks: report it instead of shipping past it.
 
-1. **Full Test-and-Fix Cycle** — loop until clean:
+1. **Checks.** Run these on the finished work, for each focused service in sequence (single-service: once, at the repo root). `<runner>` comes from the runner detection rule in `${CLAUDE_PLUGIN_ROOT}/skills/microservice-focus/references/service-discovery.md` ("Runner detection").
 
-   ```
-   LOOP:
-     a. Run full test suite: each focused service's test command from its plan header, in
-        sequence (multi-service), or the input plan header's test command (single-service).
-        If the plan header has no test-command line (single-service plans usually don't),
-        run `<runner> pytest` at the repo root, with `<runner>` from the runner detection
-        rule in microservice-focus's service-discovery.md (at the repo root: `uv run` if
-        `uv.lock` exists, `poetry run` if `poetry.lock` exists or `pyproject.toml` has
-        `[tool.poetry]`, nothing otherwise).
-        → If tests fail: read failures, fix the code, re-run from (a). Do NOT proceed.
-     b. Run linting via the `py-micro-superpowers:workflow:python-lint` agent (ruff + mypy),
-        once per focused service (single-service: once, at the repo root). Its prompt
-        names the service path `{path}` and carries the `<focus_context>` block when built.
-        → If linting fails: fix issues, re-run from (a) — lint fixes can break tests.
-     c. Run pre-commit hooks on all staged files (`pre-commit run --all-files` or
-        `git stash && git stash pop` to trigger the install).
-        → If hooks fail: fix issues, re-run from (a).
-   ```
+   | Check | Command |
+   |-------|---------|
+   | Tests | The test command from the service's plan header, or the input plan's (single-service). Without one (single-service plans usually have none): `<runner> pytest` at the repo root |
+   | Lint | `bash -c 'cd {path} && <runner> ruff check .'` |
+   | Format | `bash -c 'cd {path} && <runner> ruff format --check .'` |
+   | Types | `bash -c 'cd {path} && <runner> mypy .'`, or the type checker the project configures |
+   | Hooks | `pre-commit run --all-files`, once, at the repo root |
 
-   Do not skip this cycle. Every fix can introduce new failures — always re-run from the top.
+   Fix failures at their cause: weakening a test, or adding an ignore to silence a checker, is not a fix. Then re-run the checks the fix could affect; after any code change that includes the tests. The gate passes when every check has passed on the final state of the code.
 
-2. **Optional Reviewer Agents** — for risky or large changes, read `review_agents` from `py-micro-superpowers.local.md`. If present, clean and resolve the roster with the same rules as `/workflows:review` Step 3 (skip `python-lint` with a note, map 4.x names through the agent rows of `${CLAUDE_PLUGIN_ROOT}/skills/setup/references/legacy-names.md` and deduplicate, resolve plugin agents to `py-micro-superpowers:<dir>:<name>` from `${CLAUDE_PLUGIN_ROOT}/agents/<dir>/<name>.md` and project `.claude/agents/<name>.md` agents to `<name>`, warn on and drop unknown names), then dispatch each with the Agent tool using that `subagent_type`, in parallel in one message, with the `<focus_context>` block when built and the `<review_context>` block built as in `/workflows:review` Step 7 (the config file's markdown body). Present findings; address critical ones before proceeding.
+   If the same check still fails after three fix attempts, stop and report the failing output and what was tried. Do not go on to Step 5.
 
-3. **Final Validation Checklist** — all must be true:
-   - [ ] Every executor final message reports all tasks complete and no open Critical/Important findings (only when Step 3 ran executors; on the ship-only path no executor ran, so this item does not apply)
-   - [ ] Full test suite passes (not just the tests added)
-   - [ ] Linting passes with zero warnings
-   - [ ] Pre-commit hooks pass on all changed files
-   - [ ] Code follows existing patterns
+2. **Executor results.** When Step 3 ran executors, every final message must report all tasks complete and no open Critical or Important findings.
 
-   If any check fails: fix and re-run the full cycle. Do not proceed to Step 5.
+3. **Extra reviewers, for changes the executor's review does not cover well.** The executor already ended with a whole-branch review, so skip this unless the change touches authentication, payments or personal data, a migration or backfill, or a contract between services. Then read `review_agents` from `py-micro-superpowers.local.md`, clean and resolve the roster with the rules of `/workflows:review` Step 3, and dispatch only the agents that own those risks (`security-sentinel`, `migration-reviewer`, `architecture-strategist`, or a project agent for that domain), in one message, with the `<focus_context>` block when built and the `<review_context>` block built as in `/workflows:review` Step 7. Fix the Critical findings that hold up and run the checks again; report the rest.
 
-4. **Operational Validation Plan** — REQUIRED before PR:
-
-   Write a `## Post-Deploy Monitoring & Validation` section for the PR description of every change (Step 5 passes it to finishing). Include:
+4. **Operational validation plan.** Write a `## Post-Deploy Monitoring & Validation` section for the PR description of every change (Step 5 passes it to finishing). Include:
    - Log queries/search terms
    - Metrics or dashboards to watch
    - Expected healthy signals

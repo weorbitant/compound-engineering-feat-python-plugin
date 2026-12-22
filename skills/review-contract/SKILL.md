@@ -18,11 +18,11 @@ One block per finding:
 - **Category:** <one value from the list below>
 - **Issue:** <one or two sentences>
 - **Fix:** <concrete change>
-- **Confidence:** high|medium
+- **Confidence:** high|medium|low
 ```
 
 - Critical: data loss, security hole, or broken behavior. Important: likely bug or maintainability risk. Minor: style or polish.
-- Report only findings with confidence high or medium. Drop anything weaker.
+- Report every issue you find in your area, whatever its severity, and mark how sure you are: high = confirmed in the code; medium = likely, with an assumption stated in `Issue`; low = suspected, with what would settle it stated in `Issue`. `/workflows:review` checks and filters the low ones, so a real problem you drop is lost.
 - Category values: correctness, security, data-integrity, migration, performance, n-plus-one, concurrency, async, error-handling, typing, testing, api-contract, architecture, simplicity, style, docs, other. Pick from this list only; use `other` if nothing fits.
 - The merge key is `Where` + `Category`.
 - Use one `path:line` per finding; split independent issues. When one issue spans several locations, list the primary location first in `Where:` (extra locations go in `Issue`).

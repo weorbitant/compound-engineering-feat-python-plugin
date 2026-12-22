@@ -55,7 +55,7 @@ For each changed service from Step 2's list, check `{service}/py-micro-superpowe
 If no settings file exists (for a PR target: none on the base branch, per Step 1 item 4):
 - **PR target, either mode:** do not run setup; proceed without a Python reviewer roster, as in pipeline mode.
 - **Interactive mode:** Read `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` and follow it to create one (the skill has `disable-model-invocation: true`, so do not invoke it with the Skill tool). Read the new file and continue.
-- **Pipeline mode:** skip setup and proceed without a Python reviewer roster (the always-on agent and the baseline reviewer in Step 7 still run).
+- **Pipeline mode:** skip setup and proceed without a Python reviewer roster (the simplicity and baseline reviewers in Step 7 still run).
 
 Clean the roster in memory; never edit the `local.md`:
 - Drop `python-lint` if present, printing `Skipping python-lint (no longer a review agent; see CHANGELOG 4.4.0)`.
@@ -79,6 +79,12 @@ Some agents only run when the PR matches specific criteria:
 
 If matched, add `migration-reviewer` (`py-micro-superpowers:review:migration-reviewer`) to the agent roster, unless it is already there: migration safety, data and backfill validation, schema drift, deploy readiness, and a trailing `## Go/No-Go` section (with a `Deploy order:` line for multi-service changes).
 
+**Relevance.** The roster lists who may review, and the diff decides who does. From the changed files, leave out a plugin reviewer whose domain the diff does not touch, printing `Skipped <name>: <reason>`. Judge by what the code does, not only by file name: a view with a raw query touches PostgreSQL. When in doubt, keep it.
+
+- Always keep `security-sentinel` when it is in the roster and any code, configuration or dependency file changed.
+- Always keep project agents (`.claude/agents/`): this command does not know their domain.
+- A diff with no code at all (only docs) needs only the baseline reviewer and any project agents.
+
 ## Step 6: Protected Artifacts
 
 When synthesizing findings, **discard any recommendations to delete or gitignore** files matching:
@@ -95,7 +101,7 @@ These are living pipeline artifacts. Do not create todos for their removal.
 ## Step 7: Dispatch reviewers
 
 1. **Diff range.** PR: `BASE_SHA=$(git merge-base origin/<baseRefName> HEAD)` after checkout (in pipeline mode, run inside `$REVIEW_WT`), `HEAD_SHA=$(git rev-parse HEAD)`. Branch: `BASE_SHA=$(git merge-base origin/<default-branch> HEAD)`, `HEAD_SHA=$(git rev-parse HEAD)`. Review `BASE_SHA...HEAD_SHA`.
-2. **Contract.** Read `${CLAUDE_PLUGIN_ROOT}/skills/review-contract/SKILL.md` and keep its body (below the frontmatter).
+2. **Contract.** Plugin agents preload the `review-contract` skill. If the roster has project agents, read `${CLAUDE_PLUGIN_ROOT}/skills/review-contract/SKILL.md` and keep its body (below the frontmatter) for their prompts.
 3. **Baseline template.** Do not load the `superpowers:requesting-code-review` skill. Find upstream's template directly:
 
    ```bash
@@ -123,12 +129,12 @@ These are living pipeline artifacts. Do not create todos for their removal.
 
    Empty output means skip. Otherwise read the printed file and take the prompt inside its code block. If the output is empty, the file is missing, or it has no code block, skip the baseline reviewer and print one line: `Baseline reviewer skipped (superpowers >= 7.1.0 code-reviewer.md not found)`. Continue with the rest of the review.
 4. **Dispatch, in one message**, all of the following Agent calls in parallel:
-   - One per roster agent from Step 3, the conditional agent from Step 5 (once), and the always-on `code-simplicity-reviewer` (once, even if already in the roster). Use the `subagent_type` resolved by the Step 3 rule: `py-micro-superpowers:<dir>:<agent>` for plugin agents (the always-on agent is `py-micro-superpowers:review:code-simplicity-reviewer`; the conditional agent is `py-micro-superpowers:review:migration-reviewer`), `<agent>` for project agents. Each prompt contains:
+   - One per roster agent that Step 5 kept, the conditional agent from Step 5 (once), and `code-simplicity-reviewer` whenever code changed (once, even if already in the roster). Use the `subagent_type` resolved by the Step 3 rule: `py-micro-superpowers:<dir>:<agent>` for plugin agents (the simplicity agent is `py-micro-superpowers:review:code-simplicity-reviewer`; the conditional agent is `py-micro-superpowers:review:migration-reviewer`), `<agent>` for project agents. Each prompt contains:
      - the review target and diff range (`git diff BASE_SHA...HEAD_SHA`);
      - the `<focus_context>` block from Step 2 (when built);
      - the `<review_context>` block: the markdown body (everything after the YAML frontmatter) of each `py-micro-superpowers.local.md` Step 3 read, wrapped in `<review_context>...</review_context>`; omit it when the body is empty;
      - the protected-artifacts rule from Step 6;
-     - the contract body, introduced by "Output: follow this contract exactly."
+     - for project agents, the contract body, introduced by "Output: follow this contract exactly."
    - Unless skipped in item 3, one `general-purpose` baseline reviewer whose prompt is the upstream template with its placeholders filled:
      - `[DESCRIPTION]`: PR title and body, or the branch name;
      - `[PLAN_OR_REQUIREMENTS]`: the plan path if one was given, else `none`;
@@ -144,8 +150,9 @@ These are living pipeline artifacts. Do not create todos for their removal.
 2. **Map severity to priority.** Contract agents: Critical → P1, Important → P2, Minor → P3. Baseline reviewer: Critical → P1, Important → P2, anything else → P3. Baseline findings get Category `other` unless one of the contract categories plainly fits. The baseline's Strengths and Assessment are not findings: summarize them in a short "Baseline verdict" paragraph in the Output.
 3. **Dedupe.** Findings with the same `path:line` and the same category, or obviously the same issue, merge into one. A baseline finding whose file range overlaps a contract finding's `Where` merges into it. A multi-location finding lists its primary location first in `Where:`. Keep the highest priority and list every reporting agent.
 4. **Drop** findings on protected artifacts (Step 6).
-5. **Declined to judge.** Gather every agent's "Declined to judge" entries (skip `- None`) into one list. Do not report these as P1/P2/P3 findings. Present them to the user as a separate list and ask which ones to treat as findings; with `--todos`, file todos only for those. In pipeline mode, list them in the Output without asking and file none.
-6. **Out of scope** entries are context only; mention them in the Output if no in-scope agent covered them.
+5. **Low confidence.** Reviewers report what they are unsure of instead of dropping it, and this step filters. For each `Confidence: low` finding, read the code it cites: if it holds, keep it at its priority; if it does not, drop it; if reading cannot settle it, list it under "Unconfirmed" in the Output, without a priority and without a todo.
+6. **Declined to judge.** Gather every agent's "Declined to judge" entries (skip `- None`) into one list. Do not report these as P1/P2/P3 findings. Present them to the user as a separate list and ask which ones to treat as findings; with `--todos`, file todos only for those. In pipeline mode, list them in the Output without asking and file none.
+7. **Out of scope** entries are context only; mention them in the Output if no in-scope agent covered them.
 
 By default, write findings inline in the final report as a categorized list (P1/P2/P3), without writing files.
 
@@ -160,6 +167,8 @@ Summarize:
 - Number of P1/P2/P3 findings, and the findings themselves (P1/P2/P3 list).
 - **Baseline verdict** (when the baseline ran): a short paragraph.
 - **Go/No-Go** (only when `migration-reviewer` ran): its `## Go/No-Go` section verbatim under its own heading, including any `Deploy order:` line.
+- **Unconfirmed** findings (if any): one line each, with what would settle it.
+- Reviewers skipped as not relevant, in one line.
 - "Declined to judge" items awaiting the user's decision (if any).
 - Path to todos/ (only with `--todos`).
 - Next-step recommendation (e.g., "Address P1 findings before merging").

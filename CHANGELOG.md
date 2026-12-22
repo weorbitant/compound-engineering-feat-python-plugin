@@ -5,6 +5,40 @@ All notable changes to py-micro-superpowers will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.0] - 2026-12-22
+
+Prompts and orchestration retuned for Claude 5 models, following [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/).
+
+### Changed
+- `/workflows:review` runs only the roster reviewers whose domain the diff touches, and names the ones it skips. `security-sentinel` (on any code, configuration or dependency change) and project agents always run; `code-simplicity-reviewer` runs whenever code changed.
+- Review agents report low-confidence findings instead of dropping them. `/workflows:review` checks each against the code and lists the ones it cannot settle as "Unconfirmed".
+- `/workflows:work`'s quality gate runs ruff and mypy itself instead of dispatching `python-lint`, re-runs only the checks a fix could affect, and stops with a report when a check still fails after three attempts. Its extra reviewers run only for auth, payments, personal data, migrations and service contracts.
+- `/deepen-plan` starts from the plan's open questions, answers small ones directly and delegates the rest. It no longer dispatches an agent per task, per skill and per reviewer.
+- `/resolve-todos` and `/resolve-pr-parallel` fix small items directly, delegate independent groups, never split one file between agents, and run the affected tests before committing.
+- `/reproduce-bug` uses research agents only when the issue does not point at the code.
+- `/triage` is shorter and no longer shows an invented time estimate.
+- `python-lint` changes files or commits only when asked.
+- `security-sentinel` states what makes a finding Critical, Important or Minor, replacing "always assume the worst-case scenario".
+- Agent prompts state goals and criteria instead of personas, passes and repeated checklists. The domain checklists are unchanged, and now say they are not a limit.
+
+### Removed
+- Example dialogues in agent bodies: only the dispatched agent saw them, so they never helped routing.
+- `<thinking>` blocks in `/deepen-plan`.
+
+### Added
+- `scripts/validate.sh` check 20 fails on both removed patterns; CLAUDE.md has a "Writing prompts" section.
+
+### Fixed
+- `/deepen-plan` commits the plan. Before, `/workflows:work` executed the old version, because its worktree is created from `HEAD`. `/workflows:work` now also stops when the plan in the worktree differs from the one in the checkout.
+- `/deepen-plan` on a multi-service plan deepens the per-service plans, where the tasks are.
+- `/resolve-pr-parallel` resolves threads only after the push. In pipeline mode it marked threads resolved while the fixes were still unpushed.
+- `/resolve-todos` closes todos with the `complete` status that `file-todos` defines, instead of the undefined `wont_fix` and "resolved".
+- `/workflows:brainstorm`, `/workflows:plan` and `/workflows:work` pointed at the wrong file for the legacy-name rules.
+- `/workflows:work` no longer suggests `git stash && git stash pop` as a way to run pre-commit hooks.
+- `/report-bug` shows the issue for approval before publishing it, and no longer includes the host name.
+- `security-sentinel` no longer asks for a per-category compliance status, which the review contract forbids.
+- `/setup` no longer mentions a data-integrity reviewer in the Comprehensive depth.
+
 ## [5.0.0] - 2026-12-21
 
 ### Removed
