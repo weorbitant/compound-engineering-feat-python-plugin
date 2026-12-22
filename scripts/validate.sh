@@ -402,6 +402,13 @@ for p in paths:
 sys.exit(1 if bad else 0)
 PY
 
+# 20. Prompt patterns that current models do worse with: routing dialogues in an agent body (only
+#     the dispatched agent reads them) and scripted-reasoning tags
+dated=$(grep -rnE '^[[:space:]]*</?examples?>' agents || true)
+dated+=$(grep -rnE '</?(thinking|scratchpad|brainstorm)>' agents commands skills || true)
+[ -z "$dated" ] || err "dated prompt patterns (see CLAUDE.md, Writing prompts):
+$dated"
+
 if [ "$fail" -ne 0 ]; then
   echo; echo "Validation FAILED." >&2; exit 1
 fi

@@ -11,31 +11,12 @@ Report bugs encountered while using the py-micro-superpowers plugin. This comman
 
 ## Step 1: Gather Bug Information
 
-Use the AskUserQuestion tool to collect the following information:
+Take what `$ARGUMENTS` and this conversation already show, then ask the user, in one message, only for what is missing:
 
-**Question 1: Bug Category**
-- What type of issue are you experiencing?
-- Options: Agent not working, Command not working, Skill not working, MCP server issue, Installation problem, Other
-
-**Question 2: Specific Component**
-- Which specific component is affected?
-- Ask for the name of the agent, command, skill, or MCP server
-
-**Question 3: What Happened (Actual Behavior)**
-- Ask: "What happened when you used this component?"
-- Get a clear description of the actual behavior
-
-**Question 4: What Should Have Happened (Expected Behavior)**
-- Ask: "What did you expect to happen instead?"
-- Get a clear description of expected behavior
-
-**Question 5: Steps to Reproduce**
-- Ask: "What steps did you take before the bug occurred?"
-- Get reproduction steps
-
-**Question 6: Error Messages**
-- Ask: "Did you see any error messages? If so, please share them."
-- Capture any error output
+- the component (agent, command, skill, MCP server or installation) and its name
+- what happened, and what should have happened
+- the steps to reproduce it
+- any error output
 
 ## Step 2: Collect Environment Information
 
@@ -48,7 +29,7 @@ cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/installed_plugins.json 2>/dev/
 claude --version 2>/dev/null || echo "Claude CLI version unknown"
 
 # Get OS info
-uname -a
+uname -srm
 ```
 
 ## Step 3: Format the Bug Report
@@ -97,7 +78,7 @@ Create a well-structured bug report with:
 
 ## Step 4: Create GitHub Issue
 
-Use the GitHub CLI to create the issue:
+The issue is public. Replace project code, credentials, host names and private paths in the error output with placeholders, show the user the final title and body, and create the issue only after they approve it:
 
 ```bash
 gh issue create \
@@ -117,35 +98,10 @@ gh issue create \
 
 ## Step 5: Confirm Submission
 
-After the issue is created:
-1. Display the issue URL to the user
-2. Thank them for reporting the bug
-3. Let them know the maintainer will be notified
-
-## Output Format
-
-```
-✅ Bug report submitted successfully!
-
-Issue: https://github.com/weorbitant/py-micro-superpowers/issues/[NUMBER]
-Title: [py-micro-superpowers] Bug: [description]
-
-Thank you for helping improve the py-micro-superpowers plugin!
-The maintainer will review your report and respond as soon as possible.
-```
+Give the user the issue URL.
 
 ## Error Handling
 
 - If `gh` CLI is not authenticated: Prompt user to run `gh auth login` first
 - If issue creation fails: Display the formatted report so user can manually create the issue
 - If required information is missing: Re-prompt for that specific field
-
-## Privacy Notice
-
-This command does NOT collect:
-- Personal information
-- API keys or credentials
-- Private code from your projects
-- File paths beyond basic OS info
-
-Only technical information about the bug is included in the report.

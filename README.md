@@ -7,7 +7,7 @@
 <p align="center"><strong>Superpowers for Python microservices.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-5.0.0-6366f1" alt="Version 5.0.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-5.1.0-6366f1" alt="Version 5.1.0"></a>
   <img src="https://img.shields.io/badge/agents-19-4b8bbe" alt="19 agents">
   <img src="https://img.shields.io/badge/commands-9-4b8bbe" alt="9 commands">
   <img src="https://img.shields.io/badge/skills-16-4b8bbe" alt="16 skills">
@@ -97,7 +97,7 @@ Dotted arrows point to what each command hands the work to. Each command first l
 | `/workflows:brainstorm` | Explore an idea with `superpowers:brainstorming`, then write a spec or build a small change. |
 | `/workflows:plan` | Turn a spec or description into a committed implementation plan with `superpowers:writing-plans`. |
 | `/workflows:work` | Execute a plan through a superpowers executor, enforce the Python quality gate, then hand off to finishing. |
-| `/workflows:review` | Run the Python reviewer roster and superpowers' baseline reviewer in parallel and merge their findings. |
+| `/workflows:review` | Run the relevant reviewers of the Python roster and superpowers' baseline reviewer in parallel and merge their findings. |
 
 Flags:
 
@@ -116,7 +116,7 @@ Flags:
 1. **Load context.** Workflow skills, the focus gate, and the wave order for multi-service plans.
 2. **Workspace.** One worktree and feature branch via `superpowers:using-git-worktrees`, then install and a baseline `pytest` per service. The plan must be committed (`/workflows:plan` commits it), because the worktree is created from `HEAD`.
 3. **Execute.** One executor run per plan: the input plan, or each per-service plan in wave order, one at a time.
-4. **Quality gate (mandatory).** The full `pytest` suite and the `python-lint` agent (ruff, mypy) per service, then `pre-commit run --all-files`, looping until all pass. For risky changes it can also run the `review_agents` roster. Then it writes a Post-Deploy Monitoring & Validation section for the PR, marks finished per-service plans `status: completed` and commits the gate's fixes by path.
+4. **Quality gate (mandatory).** The full `pytest` suite, ruff and mypy per service, then `pre-commit run --all-files`. All must pass on the final code; a check that still fails after three fix attempts stops the run with a report. For changes to auth, payments, personal data, migrations or service contracts it also runs the matching reviewers from `review_agents`. Then it writes a Post-Deploy Monitoring & Validation section for the PR, marks finished per-service plans `status: completed` and commits the gate's fixes by path.
 5. **Finish.** `superpowers:finishing-a-development-branch` offers: merge locally, push and create a PR, or keep the branch. In pipeline mode it pushes and opens the PR without asking. Only after a merge or a PR is the input plan marked `completed`.
 
 It never skips hooks (`--no-verify`) and never ships with failing tests.
@@ -131,34 +131,36 @@ flowchart TD
     CFG --> ROS["review_agents roster<br/>python-lint dropped,<br/>4.x names mapped via legacy-names.md"]
     T --> MIG{"migrations in the diff?"}
     MIG -->|yes| MR["migration-reviewer"]
-    ROS --> DISPATCH["parallel dispatch, one message"]
+    ROS --> REL["relevance: skip reviewers<br/>whose domain the diff<br/>does not touch"]
+    REL --> DISPATCH["parallel dispatch, one message"]
     MR --> DISPATCH
-    CS["code-simplicity-reviewer<br/>always"] --> DISPATCH
+    CS["code-simplicity-reviewer<br/>when code changed"] --> DISPATCH
     BL["superpowers baseline reviewer<br/>code-reviewer.md, general-purpose"] --> DISPATCH
-    DISPATCH --> MERGE["merge: P1/P2/P3, dedupe,<br/>drop protected artifacts"]
+    DISPATCH --> MERGE["merge: P1/P2/P3, dedupe,<br/>check low-confidence findings,<br/>drop protected artifacts"]
     MERGE --> OUT["inline report<br/>+ baseline verdict + Go/No-Go"]
     MERGE -.->|"--todos"| TODO["todos/*.md"]
 ```
 
 - **Config from the base branch.** For a PR target, the roster, review context, project agents and project skills come from the PR's base branch, so a PR cannot change how it is reviewed. Branch and doc targets read the working tree.
+- **Relevance.** `review_agents` lists who may review; the diff decides who runs. Reviewers whose domain is untouched are skipped, and the report names them. `security-sentinel` (on any code, configuration or dependency change) and project agents are never skipped.
 - **PR targets.** Interactive mode checks out the PR (or uses a worktree). Pipeline mode never switches your branch: it reviews the PR in a temporary detached worktree, and needs a clean working tree.
 - **Doc targets** (`.md`): only `architecture-strategist` plus the roster's stack reviewers and project agents whose stack the document names; no diff, no simplicity reviewer, no baseline.
-- **Output.** Findings use the `review-contract` format, mapped to P1/P2/P3. "Declined to judge" items are listed for you to decide. `migration-reviewer` adds a Go/No-Go section. Without a config file, interactive mode runs `/setup` first; pipeline mode and PR targets run with no roster (the simplicity and baseline reviewers still run).
+- **Output.** Findings use the `review-contract` format, mapped to P1/P2/P3. Low-confidence findings are checked against the code; those that reading cannot settle are listed as "Unconfirmed", without a priority. "Declined to judge" items are listed for you to decide. `migration-reviewer` adds a Go/No-Go section. Without a config file, interactive mode runs `/setup` first; pipeline mode and PR targets run with no roster (the simplicity and baseline reviewers still run).
 
 ## Commands
 
 | Command | Description |
 |---------|-------------|
 | `/setup` | Detect the stack and write `py-micro-superpowers.local.md` (roster and workflow skills). Rewrites 4.x names only after asking. |
-| `/deepen-plan <plan>` | Enrich each section of a plan with parallel research agents and matching skills. |
+| `/deepen-plan <plan>` | Research the open questions in a plan, add what changes the implementation to the tasks it affects, and commit it. |
 | `/reproduce-bug <issue>` | Reproduce a GitHub issue as a failing pytest test. |
 | `/triage` | Go through findings or pending todos one at a time: approve (pending → ready), skip, or edit first. Writes no code. |
-| `/resolve-todos` | Resolve todo files under `todos/` in parallel with `pr-comment-resolver` agents, then commit. |
-| `/resolve-pr-parallel` | Resolve unresolved PR review threads in parallel, then mark them resolved on GitHub. |
+| `/resolve-todos` | Resolve todo files under `todos/`, delegating independent groups to `pr-comment-resolver` agents, then test and commit. |
+| `/resolve-pr-parallel` | Resolve PR review threads, in parallel where independent; after the push, mark them resolved on GitHub. |
 | `/commit` | Group uncommitted changes into logical conventional commits with gitmoji. |
-| `/report-bug` | File a bug against this plugin as a GitHub issue. |
+| `/report-bug` | File a bug against this plugin as a GitHub issue, after you approve the text. |
 
-`/setup`, `/resolve-pr-parallel` and `/commit` are skills you invoke by name. `/resolve-todos` and `/resolve-pr-parallel` never push without asking; with `--non-interactive` they skip the push. `/setup` honors `--non-interactive` only for the legacy-name rewrite: it prints the proposal and stops.
+`/setup`, `/resolve-pr-parallel` and `/commit` are skills you invoke by name. `/resolve-todos` and `/resolve-pr-parallel` never push without asking; with `--non-interactive` they skip the push, and `/resolve-pr-parallel` leaves the threads open. `/setup` honors `--non-interactive` only for the legacy-name rewrite: it prints the proposal and stops.
 
 ## Agents (19)
 
@@ -186,9 +188,9 @@ Plugin agents are dispatched as `py-micro-superpowers:<dir>:<name>`, for example
 | `architecture-strategist` | opus | Architectural integrity, patterns, anti-patterns, duplication |
 | `performance-oracle` | opus | Algorithmic complexity, async runtime, memory, caching |
 | `security-sentinel` | opus | Security audits, PII handling, OWASP |
-| `code-simplicity-reviewer` | sonnet | Final pass for simplicity and minimalism; always runs in `/workflows:review` |
+| `code-simplicity-reviewer` | sonnet | Simplicity and minimalism; runs in `/workflows:review` whenever code changed |
 
-`python-lint` runs in `/workflows:work`'s quality gate, not in review; review drops it from the roster with a note.
+`python-lint` is for lint runs on request. `/workflows:work` runs ruff and mypy itself, and review drops `python-lint` from the roster with a note.
 
 ### Research
 
@@ -203,7 +205,7 @@ Plugin agents are dispatched as `py-micro-superpowers:<dir>:<name>`, for example
 | Agent | Model | Focus |
 |-------|-------|-------|
 | `python-lint` | haiku | ruff and mypy: lint, format check, type check |
-| `pr-comment-resolver` | sonnet | Implements one review comment or todo |
+| `pr-comment-resolver` | sonnet | Implements a review comment or todo, or a group on the same files |
 | `spec-flow-analyzer` | opus | User-flow gaps in a spec or plan |
 
 ## Skills (16)
@@ -387,7 +389,7 @@ Issues and ideas: [GitHub Issues](https://github.com/weorbitant/py-micro-superpo
 
 See [CHANGELOG.md](CHANGELOG.md).
 
-**Current version: 5.0.0**: Python-only cut, merged reviewers, refreshed guidance.
+**Current version: 5.1.0**: prompts and orchestration retuned for Claude 5 models.
 
 ## License
 

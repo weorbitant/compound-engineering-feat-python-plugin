@@ -65,7 +65,7 @@ Security / Performance / Architecture / Code simplicity — maps to focus-area a
 ```
 - Thorough (Recommended) — stack reviewers + all selected focus agents
 - Fast — stack reviewers + code simplicity only
-- Comprehensive — thorough + git history, data integrity
+- Comprehensive — thorough + git history
 ```
 
 ### 3e. Workflow Skills
