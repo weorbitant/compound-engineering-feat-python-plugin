@@ -10,7 +10,8 @@ Contributor rules for this repo. User-facing behaviour and configuration are doc
 2. **`.claude-plugin/marketplace.json`**: the `py-micro-superpowers` plugin entry's `version`
 3. **`README.md`**: the version badge (`version-X.Y.Z-`) and the `**Current version: X.Y.Z**` line
 4. **`CHANGELOG.md`**: a new first `## [X.Y.Z] - YYYY-MM-DD` entry (Keep a Changelog format)
-5. **Each mod**: `mods/<mod>/.claude-plugin/plugin.json` `version` must equal its entry in `marketplace.json` (see Versioning the mod)
+5. **`package.json`** `version` (the OpenCode package)
+6. **Each mod**: `mods/<mod>/.claude-plugin/plugin.json` `version` must equal its entry in `marketplace.json` (see Versioning the mod)
 
 Also verify the README component counts and tables.
 
@@ -36,7 +37,7 @@ Before committing ANY changes:
 - [ ] `uvx --from shellcheck-py shellcheck --severity=error scripts/*.sh scripts/tests/*.sh` passes
 
 CI (`.github/workflows/validate.yml`) runs on pull requests and on pushes to `main`, with three jobs:
-- **validate**: `scripts/validate.sh`, then shellcheck at error severity.
+- **validate**: `scripts/validate.sh` (needs `node` for check 21), then shellcheck at error severity.
 - **mod**: installs a pinned Claude Code, runs `claude plugin validate .` and `claude plugin test mods/services-pane`.
 - **example**: installs Poetry and runs pytest, ruff and mypy in each `examples/monorepo` service.
 
@@ -54,10 +55,17 @@ commands/
 
 skills/<name>/SKILL.md   # One directory per skill
 mods/services-pane/      # Optional mod, versioned separately
+index.js, package.json   # OpenCode V2 adapter
 scripts/                 # validate.sh, check-dependencies.sh (SessionStart hook), sandbox.sh, tests/
 examples/monorepo/       # Demo services; CI tests them
 docs/                    # Design records of past releases (see docs/README.md), not user docs
 ```
+
+## OpenCode Adapter
+
+`index.js` registers `agents/`, `commands/` and `skills/` in OpenCode V2 when it loads, under the names Claude Code uses. There is no second copy: a new component needs no change there. Write prompts with Claude Code's tool names; the `TOOLS` note in `index.js` maps them, so add a line there when a prompt starts using another Claude-only tool. `parse()` reads only `key: value` and `- item` list frontmatter.
+
+To try a change, put this checkout's absolute path in the `plugins` list of a project's `opencode.json`.
 
 ## Agent Dispatch Names
 
@@ -123,7 +131,7 @@ Put workflow commands in `commands/workflows/` with `name: workflows:<x>`, utili
 | 6 | A fixed list of stale names never reappears |
 | 7 | `plugin.json` description states the agent, command and skill counts found on disk |
 | 8 | Each mod manifest parses with `name` and `version`; `hooks.json` modules exist; `claude plugin validate` per mod |
-| 9 | Versions match: plugin.json, marketplace entries, README badge and "Current version", first CHANGELOG heading, mods |
+| 9 | Versions match: plugin.json, package.json, marketplace entries, README badge and "Current version", first CHANGELOG heading, mods |
 | 10 | Command frontmatter: non-empty `description`, and non-empty `name` when set |
 | 11 | SKILL.md under 20000 bytes; description at most 1024 characters |
 | 12 | `claude plugin validate .` |
@@ -135,6 +143,7 @@ Put workflow commands in `commands/workflows/` with `name: workflows:<x>`, utili
 | 18 | Skill description starts with "Use when", is at most 1024 characters, and the skill sets no `model:` |
 | 19 | Leftover names (a fixed word list plus every old name in `legacy-names.md`) appear only in that table, `CHANGELOG.md`, `docs/` and `mods/`; the README fork-credit line is exempt by hash, so keep it byte-identical |
 | 20 | No `<examples>` block in an agent body, and no `<thinking>`, `<scratchpad>` or `<brainstorm>` tags in agents, commands or skills |
+| 21 | `scripts/tests/opencode-adapter.test.mjs` passes: every component registers in OpenCode under the name the prompts use (skipped without `node`) |
 
 ## Skill Compliance Checklist
 

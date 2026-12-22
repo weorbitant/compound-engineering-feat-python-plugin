@@ -113,6 +113,9 @@ if not root:
     bad.append("marketplace.json has no root plugin entry matching plugin.json name")
 elif root.get("version") != pv:
     bad.append(f"marketplace.json root version {root.get('version')} != plugin.json version {pv}")
+v = json.load(open("package.json"))["version"]
+if v != pv:
+    bad.append(f"package.json version {v} != plugin.json version {pv}")
 readme = open("README.md").read()
 m = re.search(r"version-(\d+\.\d+\.\d+)-", readme)
 if not m or m.group(1) != pv:
@@ -351,7 +354,7 @@ LEGACY = "skills/setup/references/legacy-names.md"
 # README fork-credit line (names the upstream project and its URL), exempt by exact content.
 EXEMPT_LINES = {("README.md", "b55842bbe8723a54af7132503b4c7aaec948d4be24a35ea915f5739e70a1162a")}
 fixed = ["type" + "script", "sw" + "ift", "ra" + "ils", "compound" + "-engineering"]
-js_ext = r"\." + "j" + "s"  # no leading \b: also catches the bare extension
+js_ext = r"(?<!\bindex)\." + "j" + "s"  # no leading \b: also catches the bare extension; index.* is the OpenCode adapter
 old = []
 in_table = False
 for line in open(LEGACY, encoding="utf-8"):
@@ -408,6 +411,11 @@ dated=$(grep -rnE '^[[:space:]]*</?examples?>' agents || true)
 dated+=$(grep -rnE '</?(thinking|scratchpad|brainstorm)>' agents commands skills || true)
 [ -z "$dated" ] || err "dated prompt patterns (see CLAUDE.md, Writing prompts):
 $dated"
+
+# 21. OpenCode adapter registers every component
+if command -v node >/dev/null 2>&1; then
+  node scripts/tests/opencode-adapter.test.mjs >/dev/null || err "scripts/tests/opencode-adapter.test.mjs failed"
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo; echo "Validation FAILED." >&2; exit 1

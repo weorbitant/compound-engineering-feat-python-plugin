@@ -5,6 +5,12 @@ All notable changes to py-micro-superpowers will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.2.0] - 2026-12-22
+
+### Added
+- OpenCode V2 support. `index.js` registers the same agents, commands and skills, plus context7, when OpenCode loads the plugin. See README, "OpenCode V2".
+- `scripts/validate.sh` check 21 tests the adapter, and check 9 also compares the version in `package.json`.
+
 ## [5.1.0] - 2026-12-22
 
 Prompts and orchestration retuned for Claude 5 models, following [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/).
