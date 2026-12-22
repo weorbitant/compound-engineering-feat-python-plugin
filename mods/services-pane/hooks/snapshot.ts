@@ -1,14 +1,19 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { DependsOn, FileChange, PlanInfo, ServiceRow, Snapshot } from '../types/index'
-import { groupByTopFolder, outOfScope, parseNumstat, parseWorktrees } from './git'
+import type { DependsOn, FileChange, PlanInfo, PlanTask, RunningAgent, ServiceRow, Snapshot } from '../types/index'
+import { groupByService, outOfScope, parseNumstat, parseWorktrees } from './git'
 import { completedTasks, matchWorkspace } from './ledger'
+import { briefTask } from './now'
 import { parsePlan, rankPlans, servicePlanPath } from './plan'
-import { readPinnedPlan } from './state'
+import { firstProse, normalizeName, parsePyproject, technologiesOf } from './pyproject'
+import { missingReviewers, parseReviewers } from './reviewers'
+import { basename, cleanPath, isLib, matchesGlob, resolveService, segmentMatches } from './services'
+import { readPinnedPlan, readProgress, recordProgress } from './state'
 import { computeWaves, waitingOn } from './waves'
 
 const PLANS_DIR = 'docs/superpowers/plans'
 const SDD_DIR = '.superpowers/sdd'
+const CONFIG = 'py-micro-superpowers.local.md'
 
 async function readText($: EngineInterface, path: string): Promise<string | null> {
   try {
@@ -36,18 +41,117 @@ async function git($: EngineInterface, cwd: string, ...args: string[]): Promise<
   }
 }
 
-async function discoverServices($: EngineInterface, cwd: string): Promise<string[]> {
+const SKIPPED_DIRS = new Set(['node_modules', '__pycache__'])
+/** How deep a `**` in a workspace glob is followed. */
+const MAX_GLOB_DEPTH = 6
+
+async function subfolders($: EngineInterface, path: string): Promise<string[]> {
+  return (await list($, path))
+    .filter(e => e.kind === 'dir' && !e.name.startsWith('.') && !SKIPPED_DIRS.has(e.name))
+    .map(e => e.name)
+}
+
+/** Folders under `cwd` that match `glob`, repo-relative. */
+async function expandGlob($: EngineInterface, cwd: string, glob: string): Promise<string[]> {
   const found: string[] = []
-  for (const entry of await list($, cwd)) {
-    if (entry.kind !== 'dir' || entry.name.startsWith('.')) continue
-    try {
-      if (await $.fs.exists(`${cwd}/${entry.name}/pyproject.toml`)) found.push(entry.name)
-    } catch {
-      // unreadable folder: not a service
+  const walk = async (dir: string, segments: string[], depth: number): Promise<void> => {
+    const [head, ...rest] = segments
+    if (head === undefined) {
+      if (dir !== '') found.push(dir)
+      return
+    }
+    if (head === '**') await walk(dir, rest, depth)
+    if (head === '**' && depth >= MAX_GLOB_DEPTH) return
+    for (const name of await subfolders($, dir === '' ? cwd : `${cwd}/${dir}`)) {
+      if (head !== '**' && !segmentMatches(name, head)) continue
+      await walk(dir === '' ? name : `${dir}/${name}`, head === '**' ? segments : rest, depth + 1)
     }
   }
-  return found.sort()
+  await walk('', cleanPath(glob).split('/'), 0)
+  return found
 }
+
+/** Services by path, as skills/microservice-focus/references/service-discovery.md finds them. */
+async function discoverServices($: EngineInterface, cwd: string): Promise<string[]> {
+  const withPyproject = async (globs: string[], exclude: string[]): Promise<string[]> => {
+    const found = new Set<string>()
+    for (const glob of globs) {
+      for (const dir of await expandGlob($, cwd, glob)) {
+        if (found.has(dir) || exclude.some(x => matchesGlob(dir, x))) continue
+        try {
+          if (await $.fs.exists(`${cwd}/${dir}/pyproject.toml`)) found.add(dir)
+        } catch {
+          // unreadable folder: not a service
+        }
+      }
+    }
+    return [...found].sort()
+  }
+  const root = await readText($, `${cwd}/pyproject.toml`)
+  const workspace = root === null ? null : parsePyproject(root).workspace
+  if (workspace !== null) {
+    const members = await withPyproject(workspace.members, workspace.exclude)
+    if (members.length > 0) return members
+  }
+  return withPyproject(['*', 'services/*'], [])
+}
+
+type Identity = Pick<
+  ServiceRow,
+  'kind' | 'description' | 'python' | 'technologies' | 'reviewers' | 'missingReviewers'
+> & { packageName: string | null; dependencies: string[] }
+
+/** What a service is and who may review it, from its own files in the watched checkout, else in `cwd`. */
+async function identify($: EngineInterface, checkout: string, cwd: string, name: string): Promise<Identity> {
+  const readEither = async (path: string) =>
+    (await readText($, `${checkout}/${path}`)) ?? (checkout === cwd ? null : await readText($, `${cwd}/${path}`))
+  const project = parsePyproject((await readEither(`${name}/pyproject.toml`)) ?? '')
+  const technologies = technologiesOf(project.dependencies)
+  const config = (await readEither(`${name}/${CONFIG}`)) ?? (await readEither(CONFIG))
+  const reviewers = config === null ? null : parseReviewers(config)
+  const readme = project.description === null ? await readEither(`${name}/README.md`) : null
+  return {
+    kind: isLib(name) ? 'lib' : 'service',
+    description: project.description ?? (readme === null ? null : firstProse(readme)),
+    python: project.python,
+    technologies,
+    reviewers,
+    missingReviewers: reviewers === null ? [] : missingReviewers(technologies, reviewers),
+    packageName: project.name,
+    dependencies: project.dependencies,
+  }
+}
+
+/** Each service's needs: the other services its pyproject.toml lists, then any the plan adds, with the plan's reasons. */
+const linkServices = (
+  identities: Record<string, Identity>,
+  planServices: Record<string, DependsOn[]> | null,
+): Record<string, DependsOn[]> => {
+  const names = Object.keys(identities)
+  const links: Record<string, DependsOn[]> = {}
+  for (const name of names) {
+    const wanted = identities[name]?.dependencies ?? []
+    const planned = planServices?.[name] ?? []
+    const inCode = names.filter(
+      other =>
+        other !== name && wanted.includes(identities[other]?.packageName ?? normalizeName(basename(other))),
+    )
+    links[name] = [
+      ...inCode.map(service => planned.find(d => d.service === service) ?? { service }),
+      ...planned.filter(d => !inCode.includes(d.service)),
+    ]
+  }
+  return links
+}
+
+/** The plan's `services:` with every name resolved to a discovered service's path. */
+const resolvePlan = (services: Record<string, DependsOn[]>, discovered: string[]): Record<string, DependsOn[]> =>
+  Object.fromEntries(
+    Object.entries(services).map(([key, deps]) => [
+      resolveService(key, discovered),
+      deps.map(d => ({ ...d, service: resolveService(d.service, discovered) })),
+    ]),
+  )
 
 async function readRootPlans($: EngineInterface, cwd: string) {
   const out: { path: string; mtimeMs: number; info: PlanInfo }[] = []
@@ -112,7 +216,7 @@ async function countTodos($: EngineInterface, checkout: string): Promise<string[
 }
 
 /** Newest mtime among `changes` in `checkout`; null when none can be read. */
-async function newestMtime($: EngineInterface, checkout: string, changes: FileChange[]): Promise<number | null> {
+async function newestMtime($: EngineInterface, checkout: string, changes: { path: string }[]): Promise<number | null> {
   let newest: number | null = null
   for (const c of changes) {
     try {
@@ -125,13 +229,42 @@ async function newestMtime($: EngineInterface, checkout: string, changes: FileCh
   return newest
 }
 
-/** The registered name of `/workflows:work` (bare, else plugin-prefixed), or null. */
-async function findWorkCommand($: EngineInterface): Promise<string | null> {
+/** The name `command` is registered under (bare, else plugin-prefixed), or null. */
+async function findCommand($: EngineInterface, command: string): Promise<string | null> {
   try {
     const names = (await $.command.list()).map(c => c.name)
-    return names.find(n => n === 'workflows:work') ?? names.find(n => n.endsWith(':workflows:work')) ?? null
+    return names.find(n => n === command) ?? names.find(n => n.endsWith(`:${command}`)) ?? null
   } catch {
     return null
+  }
+}
+
+/** The open task of an executor's workspace: the one with the newest brief that the ledger does not mark complete. */
+async function openTask(
+  $: EngineInterface,
+  workspace: string,
+  tasks: PlanTask[],
+  done: string[],
+): Promise<ServiceRow['currentTask']> {
+  let current: ServiceRow['currentTask'] = null
+  for (const entry of await list($, workspace)) {
+    const id = briefTask(entry.name)
+    const task = tasks.find(t => t.id === id)
+    if (task === undefined || done.includes(task.id)) continue
+    if (current === null || entry.mtimeMs > current.at) current = { id: task.id, title: task.title, at: entry.mtimeMs }
+  }
+  return current
+}
+
+/** Agents at work now, oldest first, without the ones another mod started. */
+async function runningAgents($: EngineInterface): Promise<RunningAgent[]> {
+  try {
+    return (await $.agent.list())
+      .filter(a => a.status === 'running' && a.spawnedBy === undefined)
+      .map(a => ({ id: a.id, description: a.description, startedAt: a.startTime }))
+      .sort((a, b) => a.startedAt - b.startedAt)
+  } catch {
+    return []
   }
 }
 
@@ -161,18 +294,25 @@ export async function buildSnapshot($: EngineInterface, cwd: string): Promise<Sn
   const plans = rankPlans(candidates)
   const pinned = await readPinnedPlan($)
   const rootPlan = pinned !== null && plans.includes(pinned) ? pinned : (plans[0] ?? null)
-  const planServices: Record<string, DependsOn[]> | null =
-    rootPlan === null ? null : (candidates.find(c => c.path === rootPlan)?.info.services ?? null)
+  const rootInfo = candidates.find(c => c.path === rootPlan)?.info ?? null
+  const planServices = rootInfo?.services ? resolvePlan(rootInfo.services, discovered) : null
   const planNames = planServices === null ? [] : Object.keys(planServices)
 
   const watchedPlans = rootPlan === null ? [] : [rootPlan, ...planNames.map(s => servicePlanPath(s, rootPlan))]
   const checkout = await watchedCheckout($, cwd, watchedPlans)
   const branch = (await git($, checkout, 'rev-parse', '--abbrev-ref', 'HEAD'))?.trim() || null
   const changes = discovered.length === 0 ? null : await actualChanges($, checkout)
-  const groups = changes === null ? null : groupByTopFolder(changes)
+  const groups = changes === null ? null : groupByService(changes, discovered)
   const markers = await readMarkers($, checkout)
   const todoTexts = await countTodos($, checkout)
   const waves = planServices === null ? {} : computeWaves(planServices)
+
+  const names = [...new Set([...planNames, ...discovered])]
+  const identities: Record<string, Identity> = {}
+  for (const name of discovered.length === 0 ? [] : names) identities[name] = await identify($, checkout, cwd, name)
+  const links = linkServices(identities, planServices)
+
+  const remembered = await readProgress($)
 
   const rowFor = async (name: string): Promise<ServiceRow> => {
     const inPlan = planNames.includes(name)
@@ -189,13 +329,24 @@ export async function buildSnapshot($: EngineInterface, cwd: string): Promise<Sn
     const tasks = info?.tasks ?? []
     const isDone = info?.status === 'completed'
     const workspace = planPath === null ? null : matchWorkspace(markers, planPath)
-    const ledger = workspace === null ? null : await readText($, `${checkout}/${SDD_DIR}/${workspace}/progress.md`)
+    const workspacePath = workspace === null ? null : `${checkout}/${SDD_DIR}/${workspace}`
+    const ledger = workspacePath === null ? null : await readText($, `${workspacePath}/progress.md`)
     const ids = tasks.map(t => t.id)
     const logged = ledger === null ? null : completedTasks(ledger)
-    const doneTasks = logged !== null ? ids.filter(id => logged.has(id)) : isDone ? ids : []
-    const changed = groups === null ? null : Object.hasOwn(groups, name) ? groups[name] : []
+    const before = planPath === null ? [] : (remembered[planPath] ?? [])
+    const doneTasks = isDone ? ids : ids.filter(id => (logged === null ? before.includes(id) : logged.has(id)))
+    if (planPath !== null && logged !== null && doneTasks.join() !== before.join()) {
+      await recordProgress($, planPath, doneTasks)
+    }
+    const isOpen = workspacePath !== null && !isDone
+    const changed = groups === null ? null : (groups[name] ?? [])
+    const { packageName: _package, dependencies: _dependencies, ...identity } =
+      identities[name] ?? (await identify($, checkout, cwd, name))
     return {
       name,
+      ...identity,
+      dependsOn: links[name] ?? [],
+      usedBy: names.filter(other => links[other]?.some(d => d.service === name)),
       inPlan,
       planPath,
       wave: inPlan && Object.hasOwn(waves, name) ? waves[name] : null,
@@ -205,6 +356,9 @@ export async function buildSnapshot($: EngineInterface, cwd: string): Promise<Sn
       doneTasks,
       total: tasks.length,
       isDone,
+      currentTask: isOpen ? await openTask($, workspacePath, tasks, doneTasks) : null,
+      isInFinalReview: isOpen && ids.length > 0 && doneTasks.length === ids.length,
+      planChangedAt: planPath === null ? null : await newestMtime($, checkout, [{ path: planPath }]),
       changes: changed,
       outOfScope:
         groups !== null && Object.hasOwn(groups, name) && outOfScope(name, discovered, planServices === null ? null : planNames),
@@ -228,9 +382,12 @@ export async function buildSnapshot($: EngineInterface, cwd: string): Promise<Sn
     checkout: relativePath(cwd, checkout),
     branch,
     rootPlan,
+    rootStatus: rootInfo?.status ?? null,
     plans,
-    workCommand: await findWorkCommand($),
+    workCommand: await findCommand($, 'workflows:work'),
+    reviewCommand: await findCommand($, 'workflows:review'),
     services,
+    agents: await runningAgents($),
     refreshedAt: await $.clock.now(),
   }
 }

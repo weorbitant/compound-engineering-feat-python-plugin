@@ -5,6 +5,25 @@ All notable changes to py-micro-superpowers will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.2.1] - 2026-12-22
+
+### Changed
+- `services-pane` 0.2.0:
+  - Rows say what each service is: service or library, technologies, Python version, and its reviewers. Selecting one adds its description, dependencies with the plan's reasons, and what uses it.
+  - The header and status line say which services the plan affects and how many have changed. The pane opens once when a new multi-service plan is written; on a narrow terminal a toast names the services.
+  - New signals: `changing now`, `retest: X changed` for services whose dependency changed, `⚠ no <reviewer>` when a technology's reviewer is missing from the roster, and planned files marked changed or untouched.
+  - A box at the top shows the current work: stage, whose turn it is, the open task, overall progress, running agents and the next service.
+  - Each service has its own box. Pressing one opens its details and buttons inside it; pressing it again, or Close, closes them.
+  - Colours from the Claude Code theme, emojis and progress bars.
+  - A Review button runs `/workflows:review` on the selected service.
+  - The status line and Ship go away once the root plan is completed.
+- `scripts/sandbox.sh` prints a start command that also loads the pane.
+
+### Fixed
+- `services-pane` finds services under `services/*` and uv workspace members, by the main plugin's discovery rules.
+- `services-pane` keeps a finished service's task count after the executor deletes its ledger; it fell back to 0 until the quality gate passed.
+- `services-pane` no longer counts plans and specs saved in a service as changes to it.
+
 ## [5.2.0] - 2026-12-22
 
 ### Added

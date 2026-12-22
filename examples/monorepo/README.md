@@ -14,7 +14,7 @@ Don't work in this folder directly. The workflow commands create branches and co
 
 ```bash
 ./scripts/sandbox.sh --install          # from the plugin repo root
-cd <printed path> && claude --plugin-dir <plugin repo root>
+cd <printed path> && claude --plugin-dir <plugin repo root> --plugin-dir <plugin repo root>/mods/services-pane
 ```
 
 The sandbox is its own git repo. Its `origin` is a local bare repo created next to it (`<printed path>-origin.git`), so default-branch detection and `git push` work. It is not GitHub, so nothing can open a pull request there.

@@ -1,4 +1,5 @@
 import type { FileChange } from '../types/index'
+import { isWorkflowDoc, serviceForPath } from './services'
 
 /** Parses `git diff --numstat` output; binary files (`-\t-`) count as 0/0. */
 export const parseNumstat = (out: string): FileChange[] => {
@@ -13,14 +14,13 @@ export const parseNumstat = (out: string): FileChange[] => {
   return changes
 }
 
-/** Groups changes by first path segment; root-level files go under `''`. */
-export const groupByTopFolder = (changes: FileChange[]): Record<string, FileChange[]> => {
+/** Groups changes by the service they fall in, leaving out files in no service and the workflow's own plans and specs. */
+export const groupByService = (changes: FileChange[], services: string[]): Record<string, FileChange[]> => {
   const groups: Record<string, FileChange[]> = {}
   for (const change of changes) {
-    const slash = change.path.indexOf('/')
-    const folder = slash === -1 ? '' : change.path.slice(0, slash)
-    if (!Object.hasOwn(groups, folder)) groups[folder] = []
-    groups[folder].push(change)
+    const service = serviceForPath(change.path, services)
+    if (service === null || isWorkflowDoc(service, change.path)) continue
+    ;(groups[service] ??= []).push(change)
   }
   return groups
 }
