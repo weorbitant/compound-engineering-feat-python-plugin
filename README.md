@@ -7,7 +7,7 @@
 <p align="center"><strong>Superpowers for Python microservices.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-5.1.0-6366f1" alt="Version 5.1.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-5.2.0-6366f1" alt="Version 5.2.0"></a>
   <img src="https://img.shields.io/badge/agents-19-4b8bbe" alt="19 agents">
   <img src="https://img.shields.io/badge/commands-9-4b8bbe" alt="9 commands">
   <img src="https://img.shields.io/badge/skills-16-4b8bbe" alt="16 skills">
@@ -59,6 +59,36 @@ After [installing](#installation) both plugins, run `/setup` once per repo, then
    ```
 
    To install from a local clone, use `/plugin marketplace add /path/to/checkout` instead.
+
+### OpenCode V2
+
+Add superpowers and this plugin to `~/.config/opencode/opencode.json` (or the project's `opencode.json`), then restart OpenCode:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "superpowers@git+https://github.com/obra/superpowers.git",
+    "py-micro-superpowers@git+https://github.com/weorbitant/py-micro-superpowers.git"
+  ]
+}
+```
+
+For a local clone, use its absolute path instead of the `git+https` entry. The agents, commands, skills and context7 are the ones Claude Code gets, under the same names. Differences:
+
+- **Models.** Agents use the session's model. To keep the tiers, map them in the plugin's options with any `provider/model`:
+
+  ```json
+  {
+    "package": "py-micro-superpowers@git+https://github.com/weorbitant/py-micro-superpowers.git",
+    "options": { "models": { "opus": "anthropic/claude-opus-5-6", "sonnet": "anthropic/claude-sonnet-5-6", "haiku": "anthropic/claude-haiku-5-5" } }
+  }
+  ```
+- **Commands** run from the interactive interface. `opencode run "/setup"` sends the text to the model instead of running the command.
+- **Missing superpowers** is reported when a command runs, not at session start.
+- **The services pane** is a Claude Code mod and is not available.
+
+OpenCode V1 is not supported.
 
 ## Quick Start
 
@@ -389,7 +419,7 @@ Issues and ideas: [GitHub Issues](https://github.com/weorbitant/py-micro-superpo
 
 See [CHANGELOG.md](CHANGELOG.md).
 
-**Current version: 5.1.0**: prompts and orchestration retuned for Claude 5 models.
+**Current version: 5.2.0**: runs in OpenCode V2 too.
 
 ## License
 

@@ -1,0 +1,9 @@
+{
+  "name": "py-micro-superpowers",
+  "version": "5.2.0",
+  "description": "OpenCode V2 entrypoint for py-micro-superpowers",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT",
+  "private": true
+}
