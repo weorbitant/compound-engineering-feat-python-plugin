@@ -7,7 +7,7 @@
 <p align="center"><strong>Superpowers for Python microservices.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-5.2.0-6366f1" alt="Version 5.2.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-5.2.1-6366f1" alt="Version 5.2.0"></a>
   <img src="https://img.shields.io/badge/agents-19-4b8bbe" alt="19 agents">
   <img src="https://img.shields.io/badge/commands-9-4b8bbe" alt="9 commands">
   <img src="https://img.shields.io/badge/skills-16-4b8bbe" alt="16 skills">
@@ -356,7 +356,7 @@ flowchart TD
 
 ### Services pane (optional)
 
-`mods/services-pane/` is a separate, optional plugin: a live pane beside the chat with each service's planned and actual changes, waves, plan progress and last test result, plus Start work and Ship buttons. The main plugin does not depend on it. It uses Claude Code's early-access mod API, which may change, and it lists only top-level service folders.
+`mods/services-pane/` is a separate, optional plugin: a live pane beside the chat that shows the current work (stage, open task, running agents) and what each service or library is (technologies, dependencies, reviewers), which ones a plan affects and which have changed, with waves, plan progress and last test result, plus Start work, Review and Ship buttons. It opens by itself when a multi-service plan is written. The main plugin does not depend on it. It uses Claude Code's early-access mod API, which may change.
 
 ```
 /plugin install services-pane@py-micro-superpowers
@@ -419,7 +419,7 @@ Issues and ideas: [GitHub Issues](https://github.com/weorbitant/py-micro-superpo
 
 See [CHANGELOG.md](CHANGELOG.md).
 
-**Current version: 5.2.0**: runs in OpenCode V2 too.
+**Current version: 5.2.1**: runs in OpenCode V2 too.
 
 ## License
 

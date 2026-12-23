@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { groupByTopFolder, outOfScope, parseNumstat, parseWorktrees } from '../hooks/git'
+import { groupByService, outOfScope, parseNumstat, parseWorktrees } from '../hooks/git'
 
 test('parseNumstat reads counts and treats binary as 0/0', async () => {
   expect(parseNumstat('3\t1\torders/app.py\n-\t-\tlogo.png\n')).toEqual([
@@ -12,13 +12,16 @@ test('parseNumstat returns [] for empty output', async () => {
   expect(parseNumstat('')).toEqual([])
 })
 
-test('groupByTopFolder groups by first segment, root files under empty key', async () => {
-  const g = groupByTopFolder([
-    { path: 'orders/app.py', added: 1, removed: 0, isNew: false },
-    { path: 'README.md', added: 1, removed: 0, isNew: false },
-  ])
-  expect(g.orders.map(c => c.path)).toEqual(['orders/app.py'])
-  expect(g[''].map(c => c.path)).toEqual(['README.md'])
+test('groupByService groups by nearest service and drops plans, specs and files in no service', async () => {
+  const change = (path: string) => ({ path, added: 1, removed: 0, isNew: false })
+  const groups = groupByService(
+    ['orders/app.py', 'orders/docs/superpowers/plans/p.md', 'services/billing/tools/x.py', 'README.md'].map(change),
+    ['orders', 'services/billing'],
+  )
+  expect(groups).toEqual({
+    orders: [change('orders/app.py')],
+    'services/billing': [change('services/billing/tools/x.py')],
+  })
 })
 
 test('parseWorktrees returns worktree paths', async () => {

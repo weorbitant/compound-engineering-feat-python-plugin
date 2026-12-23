@@ -64,8 +64,8 @@ cat <<MSG
 Sandbox ready: $target
 Its origin is a local bare repo: $origin
 
-Start Claude Code there with this checkout of the plugin loaded:
-  cd "$target" && claude --plugin-dir "$plugin_root"
+Start Claude Code there with this checkout of the plugin and its services pane (/services) loaded:
+  cd "$target" && claude --plugin-dir "$plugin_root" --plugin-dir "$plugin_root/mods/services-pane"
 
 Requires the superpowers plugin (>= 7.1.0, from obra/superpowers-marketplace) installed at user scope.
 Walkthrough: $template/README.md

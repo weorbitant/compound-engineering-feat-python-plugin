@@ -1,11 +1,10 @@
 import type { TestRun } from '../types/index'
+import { serviceForPath } from './services'
 
 const PYTEST_WORD = /(?<![\w-])pytest(?![\w-])/
 const CD_TARGET = /(?<![\w-])cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/
 const BANNER_SUMMARY = /=+ (.+) in [\d.]+s/
 const PLAIN_SUMMARY = /(\d+ (?:passed|failed|error)[^\n]*)/
-
-const topFolder = (path: string): string => path.replace(/^(\.\/)+/, '').split('/')[0] ?? ''
 
 /** `path` relative to the first of `roots` it lies under; a relative path as is; null for an absolute path outside them. */
 export const relativeTo = (path: string, roots: string[]): string | null => {
@@ -16,7 +15,7 @@ export const relativeTo = (path: string, roots: string[]): string | null => {
   return path.startsWith('/') ? null : path
 }
 
-/** Service a pytest command ran in: first `cd` target's top folder (absolute targets under `roots`), else the cwd's. */
+/** Service a pytest command ran in: the first `cd` target's (absolute targets under `roots`), else the cwd's. */
 export const pytestService = (
   command: string,
   cwdRel: string,
@@ -27,12 +26,7 @@ export const pytestService = (
   const cd = CD_TARGET.exec(command)
   const target = cd ? (cd[1] ?? cd[2] ?? cd[3]) : undefined
   const rel = target === undefined ? null : relativeTo(target, roots)
-  if (rel !== null) {
-    const top = topFolder(rel)
-    if (services.includes(top)) return top
-  }
-  const cwdTop = topFolder(cwdRel)
-  return services.includes(cwdTop) ? cwdTop : null
+  return (rel === null ? null : serviceForPath(rel, services)) ?? serviceForPath(cwdRel, services)
 }
 
 /** Parses the last pytest summary line in `output`; null when there is none. */
